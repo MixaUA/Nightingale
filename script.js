@@ -170,28 +170,46 @@
       second: c.second ? mapSymToLang(c.second, lang) : '',
     }));
     const letterLen = mapped.filter((c) => c.sym !== ' ' && c.sym !== '?').length;
-    if (letterLen < 2) return mapped;
-    const curCore = mapped.map((c) => c.sym);
-    let curScore = scoreStringInLang(curCore.join(''), lang);
-    for (let i = 0; i < mapped.length; i++) {
-      const c = mapped[i];
-      if (c.sym === '?' || !c.second || c.second === '?') continue;
-      if (c.ratio >= AUTO_FLIP_RATIO || toggledIds.has(c.id) || c.second === c.sym) continue;
-      const prev = curCore[i];
-      curCore[i] = c.second;
-      const altScore = scoreStringInLang(curCore.join(''), lang);
-      if (altScore > curScore + 0.18) {
-        curScore = altScore;
-        mapped[i] = { ...c, sym: c.second, second: c.sym };
-      } else {
-        curCore[i] = prev;
+    if (letterLen >= 2) {
+      const curCore = mapped.map((c) => c.sym);
+      let curScore = scoreStringInLang(curCore.join(''), lang);
+      for (let i = 0; i < mapped.length; i++) {
+        const c = mapped[i];
+        if (c.sym === '?' || !c.second || c.second === '?') continue;
+        if (c.ratio >= AUTO_FLIP_RATIO || toggledIds.has(c.id) || c.second === c.sym) continue;
+        const prev = curCore[i];
+        curCore[i] = c.second;
+        const altScore = scoreStringInLang(curCore.join(''), lang);
+        if (altScore > curScore + 0.18) {
+          curScore = altScore;
+          mapped[i] = { ...c, sym: c.second, second: c.sym };
+        } else {
+          curCore[i] = prev;
+        }
       }
+    }
+    const locale = lang === 'en' ? 'en' : 'uk';
+    const firstIdx = mapped.findIndex((c) => c.sym !== ' ');
+    if (firstIdx >= 0 && mapped[firstIdx].sym !== '?' && mapped[firstIdx].sym !== "'") {
+      const first = mapped[firstIdx];
+      mapped[firstIdx] = {
+        ...first,
+        sym: first.sym.toLocaleUpperCase(locale),
+        second:
+          first.second && first.second !== '?' && first.second !== "'" && first.second !== ' '
+            ? first.second.toLocaleUpperCase(locale)
+            : first.second,
+      };
     }
     return mapped;
   }
 
-  function resolveDecodedMessage(rawChars, manualLangOverride, toggledIds) {
-    if (!rawChars.length) return { lang: manualLangOverride || 'uk', usedEnPrefix: false, chars: [], plainText: '' };
+  function resolveDecodedMessage(rawChars, manualLangOverride, toggledIds, chunkLangOverrides) {
+    const hasChunkOverrides = !!(chunkLangOverrides && Object.keys(chunkLangOverrides).length > 0);
+    const isAutoMode = manualLangOverride == null && !hasChunkOverrides;
+    if (!rawChars.length) {
+      return { lang: manualLangOverride || 'uk', isAutoMode, usedEnPrefix: false, chars: [], chunks: [], plainText: '' };
+    }
     const withUserFlips = rawChars.map((c) => (toggledIds.has(c.id) && c.second ? { ...c, sym: c.second, second: c.sym } : c));
 
     const chunks = [];
@@ -217,23 +235,27 @@
       chunks.push({ chars: curChars, sepBefore: pendingSepBefore, hasEnPrefix: isFirst ? pendingSepBefore.length >= 1 : pendingSepBefore.length >= 2 });
     }
     if (!chunks.length) {
-      return { lang: manualLangOverride || 'uk', usedEnPrefix: false, chars: withUserFlips, plainText: '' };
+      return { lang: manualLangOverride || 'uk', isAutoMode, usedEnPrefix: false, chars: withUserFlips, chunks: [], plainText: '' };
     }
 
     const outChars = [];
+    const resolvedChunks = [];
     let usedEnPrefix = false;
     let lastLang = manualLangOverride || 'uk';
     for (let i = 0; i < chunks.length; i++) {
       const ch = chunks[i];
       if (ch.hasEnPrefix) usedEnPrefix = true;
-      const chunkLang = detectChunkLang(ch.chars, ch.hasEnPrefix, manualLangOverride, toggledIds);
+      const autoLang = detectChunkLang(ch.chars, ch.hasEnPrefix, null, toggledIds);
+      const chunkLang = manualLangOverride || (chunkLangOverrides && chunkLangOverrides[i]) || autoLang;
       lastLang = chunkLang;
       if (i > 0 && ch.sepBefore.length > 0) outChars.push(ch.sepBefore[0]);
-      outChars.push(...resolveChunkChars(ch.chars, chunkLang, toggledIds));
+      const resolvedChars = resolveChunkChars(ch.chars, chunkLang, toggledIds);
+      outChars.push(...resolvedChars);
+      resolvedChunks.push({ index: i, lang: chunkLang, autoLang, chars: resolvedChars });
     }
 
     const plainText = outChars.map((c) => (c.sym === SEP ? ' • ' : c.sym)).join('');
-    return { lang: lastLang, usedEnPrefix, chars: outChars, plainText };
+    return { lang: manualLangOverride || lastLang, isAutoMode, usedEnPrefix, chars: outChars, chunks: resolvedChunks, plainText };
   }
 
   const M = 24;
@@ -2254,6 +2276,7 @@ registerProcessor('cap',Cap);`;
       statusMessage: '',
       decodedChars: [],
       manualLangOverride: null,
+      chunkLangOverrides: {},
       toggledCharIds: new Set(),
       noisy: false,
       modalOpen: false,
@@ -2274,6 +2297,8 @@ registerProcessor('cap',Cap);`;
       videoFrac: 0,
       videoElapsedSec: 0,
       videoTotalSec: 0,
+      readyVideo: null,
+      videoShareNote: '',
       pendingMic: false,
       cancelStart: false,
       videoAbort: null,
@@ -2295,6 +2320,7 @@ registerProcessor('cap',Cap);`;
     const singleMeasure = document.getElementById('singleMeasure');
     const unitMeasure = document.getElementById('unitMeasure');
     const tickerRun = document.getElementById('tickerRun');
+    const tickerOpenHint = document.getElementById('tickerOpenHint');
     const noisyHint = document.getElementById('noisyHint');
     const btnListen = document.getElementById('btnListen');
     const liquidLoader = document.getElementById('liquidLoader');
@@ -2319,6 +2345,7 @@ registerProcessor('cap',Cap);`;
     const btnChangeScore = document.getElementById('btnChangeScore');
 
     const messageModal = document.getElementById('messageModal');
+    const btnModalAuto = document.getElementById('btnModalAuto');
     const btnModalUk = document.getElementById('btnModalUk');
     const btnModalEn = document.getElementById('btnModalEn');
     const btnCloseMsg = document.getElementById('btnCloseMsg');
@@ -2343,6 +2370,14 @@ registerProcessor('cap',Cap);`;
     const videoProgBar = document.getElementById('videoProgBar');
     const videoProgRem = document.getElementById('videoProgRem');
     const btnCancelVideo = document.getElementById('btnCancelVideo');
+    const videoReadyView = document.getElementById('videoReadyView');
+    const videoPreview = document.getElementById('videoPreview');
+    const videoReadyInfo = document.getElementById('videoReadyInfo');
+    const btnVideoReset = document.getElementById('btnVideoReset');
+    const videoShareNoteEl = document.getElementById('videoShareNote');
+    const btnShareVideo = document.getElementById('btnShareVideo');
+    const btnDownloadVideo = document.getElementById('btnDownloadVideo');
+    const videoNoShareHint = document.getElementById('videoNoShareHint');
 
     const videoSupported = isVideoExportSupported();
     if (!videoSupported) {
@@ -2380,7 +2415,7 @@ registerProcessor('cap',Cap);`;
     }
 
     function getResolved() {
-      return resolveDecodedMessage(state.decodedChars, state.manualLangOverride, state.toggledCharIds);
+      return resolveDecodedMessage(state.decodedChars, state.manualLangOverride, state.toggledCharIds, state.chunkLangOverrides);
     }
 
     function updateTickerDisplay() {
@@ -2446,15 +2481,44 @@ registerProcessor('cap',Cap);`;
       new ResizeObserver(() => updateTickerDisplay()).observe(tickerBox);
     }
 
+    function renderCharNode(c) {
+      if (c.sym === SEP) {
+        const sep = document.createElement('span');
+        sep.className = 'modal-sep'; sep.textContent = '•';
+        return sep;
+      }
+      if (c.sym !== '?' && c.ratio < LOW_CONF && c.second && c.second !== '?') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'uncertain-btn';
+        btn.title = `Натисніть, щоб замінити на «${c.second}»`;
+        btn.textContent = c.sym === ' ' ? '␣' : c.sym;
+        btn.onclick = () => {
+          if (state.toggledCharIds.has(c.id)) state.toggledCharIds.delete(c.id);
+          else state.toggledCharIds.add(c.id);
+          render();
+        };
+        return btn;
+      }
+      return document.createTextNode(c.sym);
+    }
+
     function renderMessageModal() {
       messageModal.hidden = !state.modalOpen;
       if (!state.modalOpen) return;
 
       const resolved = getResolved();
-      btnModalUk.classList.toggle('active', resolved.lang === 'uk');
-      btnModalEn.classList.toggle('active', resolved.lang === 'en');
-      btnModalUk.setAttribute('aria-pressed', String(resolved.lang === 'uk'));
-      btnModalEn.setAttribute('aria-pressed', String(resolved.lang === 'en'));
+      const isMultiChunk = resolved.chunks.length >= 2;
+      btnModalAuto.hidden = !isMultiChunk;
+      btnModalAuto.classList.toggle('active', resolved.isAutoMode);
+      btnModalAuto.setAttribute('aria-pressed', String(resolved.isAutoMode));
+
+      const ukActive = isMultiChunk ? state.manualLangOverride === 'uk' : resolved.lang === 'uk';
+      const enActive = isMultiChunk ? state.manualLangOverride === 'en' : resolved.lang === 'en';
+      btnModalUk.classList.toggle('active', ukActive);
+      btnModalEn.classList.toggle('active', enActive);
+      btnModalUk.setAttribute('aria-pressed', String(ukActive));
+      btnModalEn.setAttribute('aria-pressed', String(enActive));
 
       let endTrim = resolved.chars.length;
       while (endTrim > 0 && resolved.chars[endTrim - 1].sym === SEP) endTrim--;
@@ -2467,30 +2531,43 @@ registerProcessor('cap',Cap);`;
         sp.className = 'modal-empty';
         sp.textContent = 'Поки що порожньо';
         modalBody.appendChild(sp);
+      } else if (isMultiChunk) {
+        const wrap = document.createElement('div');
+        wrap.className = 'modal-chunks';
+        for (const chunk of resolved.chunks) {
+          const row = document.createElement('div');
+          row.className = 'modal-chunk-row';
+          const badge = document.createElement('button');
+          badge.type = 'button';
+          badge.className = 'chunk-lang-btn' + (chunk.lang !== chunk.autoLang ? ' custom' : '');
+          badge.title = `Перемкнути мову фрази (${chunk.lang === 'uk' ? 'ENG' : 'УКР'})`;
+          badge.textContent = chunk.lang === 'en' ? 'ENG' : 'УКР';
+          badge.onclick = () => {
+            const nextLang = chunk.lang === 'uk' ? 'en' : 'uk';
+            if (state.manualLangOverride) {
+              const seeded = {};
+              for (const c of resolved.chunks) seeded[c.index] = c.lang;
+              seeded[chunk.index] = nextLang;
+              state.chunkLangOverrides = seeded;
+              state.manualLangOverride = null;
+            } else if (nextLang === chunk.autoLang) {
+              delete state.chunkLangOverrides[chunk.index];
+            } else {
+              state.chunkLangOverrides[chunk.index] = nextLang;
+            }
+            render();
+          };
+          const p = document.createElement('p');
+          p.className = 'modal-chunk-text';
+          for (const c of chunk.chars) p.appendChild(renderCharNode(c));
+          row.append(badge, p);
+          wrap.appendChild(row);
+        }
+        modalBody.appendChild(wrap);
       } else {
         const p = document.createElement('p');
         p.style.margin = '0';
-        for (const c of visible) {
-          if (c.sym === SEP) {
-            const sep = document.createElement('span');
-            sep.className = 'modal-sep'; sep.textContent = '•';
-            p.appendChild(sep);
-          } else if (c.sym !== '?' && c.ratio < LOW_CONF && c.second && c.second !== '?') {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'uncertain-btn';
-            btn.title = `Натисніть, щоб замінити на «${c.second}»`;
-            btn.textContent = c.sym === ' ' ? '␣' : c.sym;
-            btn.onclick = () => {
-              if (state.toggledCharIds.has(c.id)) state.toggledCharIds.delete(c.id);
-              else state.toggledCharIds.add(c.id);
-              render();
-            };
-            p.appendChild(btn);
-          } else {
-            p.appendChild(document.createTextNode(c.sym));
-          }
-        }
+        for (const c of visible) p.appendChild(renderCharNode(c));
         modalBody.appendChild(p);
       }
 
@@ -2501,14 +2578,34 @@ registerProcessor('cap',Cap);`;
       copyBtnContent.innerHTML = ICONS.copy;
     }
 
+    function formatSizeMb(bytes) {
+      const mb = bytes / (1024 * 1024);
+      return mb >= 0.1 ? `${mb.toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+    }
+
+    function clearReadyVideo() {
+      if (state.readyVideo && state.readyVideo.previewUrl) {
+        URL.revokeObjectURL(state.readyVideo.previewUrl);
+      }
+      if (videoPreview && videoPreview.getAttribute('src')) {
+        videoPreview.pause();
+        videoPreview.removeAttribute('src');
+        videoPreview.load();
+      }
+      state.readyVideo = null;
+      state.videoShareNote = '';
+    }
+
     function renderVideoModal() {
       videoModal.hidden = !state.videoModalOpen;
       if (!state.videoModalOpen) return;
 
-      videoModalTitle.textContent = state.exportingVideo ? 'Запис відео' : 'Зберегти відео';
+      const rv = state.readyVideo;
+      videoModalTitle.textContent = state.exportingVideo ? 'Запис відео' : rv ? 'Відео готове' : 'Зберегти відео';
       btnCloseVideo.setAttribute('aria-label', state.exportingVideo ? 'Скасувати запис' : 'Закрити');
-      videoSetupView.hidden = state.exportingVideo;
+      videoSetupView.hidden = state.exportingVideo || !!rv;
       videoProgressView.hidden = !state.exportingVideo;
+      videoReadyView.hidden = state.exportingVideo || !rv;
 
       if (state.exportingVideo) {
         const pct = Math.max(0, Math.min(100, Math.round(state.videoFrac * 100)));
@@ -2517,6 +2614,16 @@ registerProcessor('cap',Cap);`;
         videoProgPct.textContent = `${pct}%`;
         videoProgBar.style.width = `${pct}%`;
         videoProgRem.textContent = remSec > 0 ? `Залишилось близько ${remSec} с` : 'Майже готово…';
+      } else if (rv) {
+        if (videoPreview.getAttribute('src') !== rv.previewUrl) {
+          videoPreview.src = rv.previewUrl;
+        }
+        videoReadyInfo.textContent = `${rv.ext.toUpperCase()} · ${formatSizeMb(rv.blob.size)}`;
+        videoShareNoteEl.hidden = !state.videoShareNote;
+        videoShareNoteEl.textContent = state.videoShareNote;
+        btnShareVideo.hidden = !rv.canShare;
+        btnDownloadVideo.className = rv.canShare ? 'btn-outline flex-1' : 'btn-primary full';
+        videoNoShareHint.hidden = rv.canShare;
       } else {
         optPortrait.classList.toggle('active', state.videoOrientation === 'portrait');
         optLandscape.classList.toggle('active', state.videoOrientation === 'landscape');
@@ -2567,7 +2674,10 @@ registerProcessor('cap',Cap);`;
           : ICONS.mic;
       }
 
-      noisyHint.hidden = !(state.engineState === 'listening' && state.noisy);
+      const resolvedNow = getResolved();
+      const showNoisy = state.engineState === 'listening' && state.noisy;
+      noisyHint.hidden = !showNoisy;
+      tickerOpenHint.hidden = showNoisy || resolvedNow.chars.length === 0;
       btnDecodeFile.disabled = state.engineState !== 'idle';
       btnClearListen.hidden = !(state.decodedChars.length > 0 && state.engineState === 'idle');
 
@@ -2670,6 +2780,7 @@ registerProcessor('cap',Cap);`;
 
     async function stopAllActivity() {
       if (state.videoAbort) state.videoAbort.abort();
+      clearReadyVideo();
       state.videoModalOpen = false;
       if (state.playing) { engine.stopPlayback(); state.playing = false; state.activeSegIdx = -1; }
       if (state.engineState === 'listening') { await engine.liveStop(); state.engineState = 'idle'; }
@@ -2713,14 +2824,19 @@ registerProcessor('cap',Cap);`;
 
       state.pendingMic = true; state.cancelStart = false;
       state.statusMessage = ''; state.decodedChars = [];
-      state.manualLangOverride = null; state.toggledCharIds = new Set();
+      state.manualLangOverride = null; state.chunkLangOverrides = {}; state.toggledCharIds = new Set();
       state.engineState = 'listening';
       render();
 
       const res = await engine.liveStart({
         onChars: (chars) => { state.decodedChars = chars; render(); },
         onTelemetry: (t) => {
-          if (state.noisy !== t.noisy) { state.noisy = t.noisy; noisyHint.hidden = !(state.engineState === 'listening' && state.noisy); }
+          if (state.noisy !== t.noisy) {
+            state.noisy = t.noisy;
+            const showNoisy = state.engineState === 'listening' && state.noisy;
+            noisyHint.hidden = !showNoisy;
+            tickerOpenHint.hidden = showNoisy || state.decodedChars.length === 0;
+          }
         },
         onMicLost: (hadText) => {
           state.engineState = 'idle';
@@ -2747,7 +2863,7 @@ registerProcessor('cap',Cap);`;
       if (!file || state.engineState !== 'idle') return;
 
       state.engineState = 'decoding'; state.statusMessage = ''; state.decodedChars = [];
-      state.manualLangOverride = null; state.toggledCharIds = new Set();
+      state.manualLangOverride = null; state.chunkLangOverrides = {}; state.toggledCharIds = new Set();
       render();
       try {
         const items = await engine.decodeAudioFile(file);
@@ -2762,9 +2878,37 @@ registerProcessor('cap',Cap);`;
       }
     });
 
+    async function copyToClipboard(txt) {
+      if (!txt) return false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(txt);
+          return true;
+        }
+      } catch { /* fallback below */ }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
     btnClearListen.addEventListener('click', () => {
-      state.decodedChars = []; state.manualLangOverride = null; state.toggledCharIds = new Set();
+      state.decodedChars = []; state.manualLangOverride = null; state.chunkLangOverrides = {}; state.toggledCharIds = new Set();
       state.statusMessage = ''; render();
+    });
+    tickerOpenHint.addEventListener('click', () => {
+      if (state.decodedChars.some((c) => c.sym)) { state.modalOpen = true; render(); }
     });
     tickerWrap.addEventListener('click', () => {
       if (state.decodedChars.some((c) => c.sym)) { state.modalOpen = true; render(); }
@@ -2775,22 +2919,21 @@ registerProcessor('cap',Cap);`;
       }
     });
 
-    btnModalUk.addEventListener('click', () => { state.manualLangOverride = 'uk'; render(); });
-    btnModalEn.addEventListener('click', () => { state.manualLangOverride = 'en'; render(); });
+    btnModalAuto.addEventListener('click', () => { state.manualLangOverride = null; state.chunkLangOverrides = {}; render(); });
+    btnModalUk.addEventListener('click', () => { state.manualLangOverride = 'uk'; state.chunkLangOverrides = {}; render(); });
+    btnModalEn.addEventListener('click', () => { state.manualLangOverride = 'en'; state.chunkLangOverrides = {}; render(); });
     btnCloseMsg.addEventListener('click', () => { state.modalOpen = false; render(); });
     messageModal.addEventListener('click', (e) => { if (e.target === messageModal) { state.modalOpen = false; render(); } });
     btnModalClear.addEventListener('click', () => {
-      state.decodedChars = []; state.manualLangOverride = null; state.toggledCharIds = new Set();
+      state.decodedChars = []; state.manualLangOverride = null; state.chunkLangOverrides = {}; state.toggledCharIds = new Set();
       state.statusMessage = ''; state.modalOpen = false; render();
     });
     btnModalCopy.addEventListener('click', async () => {
       const txt = btnModalCopy.dataset.plain || '';
-      if (!txt) return;
-      try {
-        await navigator.clipboard.writeText(txt);
+      if (await copyToClipboard(txt)) {
         copyBtnContent.innerHTML = ICONS.check;
         setTimeout(() => { copyBtnContent.innerHTML = ICONS.copy; }, 1800);
-      } catch { /* ignore */ }
+      }
     });
 
     function switchSingLang(nextLang) {
@@ -2903,6 +3046,7 @@ registerProcessor('cap',Cap);`;
     btnOpenVideo.addEventListener('click', () => {
       if (!engine.isReady() || state.exportingVideo) return;
       state.singFeedback = '';
+      clearReadyVideo();
       if (state.forestEnabled) preloadForestAmbience(engine.getAudioContext());
       const assembled = engine.assemble(state.inputText, state.singLang);
       if (!assembled.y.length) { state.singFeedback = emptyTextMsg(); render(); return; }
@@ -2918,6 +3062,7 @@ registerProcessor('cap',Cap);`;
 
     function closeOrCancelVideo() {
       if (state.exportingVideo && state.videoAbort) state.videoAbort.abort();
+      clearReadyVideo();
       state.videoModalOpen = false;
       render();
     }
@@ -2931,8 +3076,30 @@ registerProcessor('cap',Cap);`;
       }
     });
 
+    btnVideoReset.addEventListener('click', () => { clearReadyVideo(); renderVideoModal(); });
+    btnDownloadVideo.addEventListener('click', () => {
+      if (state.readyVideo) downloadBlob(state.readyVideo.blob, state.readyVideo.filename);
+    });
+    btnShareVideo.addEventListener('click', async () => {
+      const rv = state.readyVideo;
+      if (!rv) return;
+      state.videoShareNote = '';
+      renderVideoModal();
+      const shareMime = rv.ext === 'mp4' ? 'video/mp4' : 'video/webm';
+      try {
+        const file = new File([rv.blob], rv.filename, { type: shareMime });
+        await navigator.share({ files: [file], title: 'Соловейко' });
+      } catch (err) {
+        if (!err || err.name !== 'AbortError') {
+          state.videoShareNote = 'Не вдалося відкрити меню надсилання. Можна завантажити файл.';
+          renderVideoModal();
+        }
+      }
+    });
+
     btnStartVideo.addEventListener('click', async () => {
       if (!engine.isReady() || state.exportingVideo) return;
+      clearReadyVideo();
       const assembled = await buildOutputSignal(state.inputText);
       if (!assembled.y.length) {
         state.videoModalOpen = false;
@@ -2958,8 +3125,22 @@ registerProcessor('cap',Cap);`;
           },
           abortSignal: ac.signal,
         });
-        downloadBlob(result.blob, makeExportFilename(result.ext));
-        state.videoModalOpen = false;
+        const filename = makeExportFilename(result.ext);
+        const shareMime = result.ext === 'mp4' ? 'video/mp4' : 'video/webm';
+        let canShare = false;
+        try {
+          const probeFile = new File([result.blob], filename, { type: shareMime });
+          canShare = typeof navigator.share === 'function' && (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [probeFile] }));
+        } catch {
+          canShare = false;
+        }
+        state.readyVideo = {
+          blob: result.blob,
+          ext: result.ext,
+          filename,
+          previewUrl: URL.createObjectURL(result.blob),
+          canShare,
+        };
       } catch (err) {
         if (err && err.name === 'AbortError') {
           if (err.message && err.message.includes('вкладку')) state.singFeedback = err.message;

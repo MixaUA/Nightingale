@@ -68,6 +68,7 @@
                   <div id="tickerRun" class="ticker-run"></div>
                 </div>
               </div>
+              <button type="button" id="tickerOpenHint" class="ticker-open-hint" hidden>Торкніться тексту, щоб відкрити й скопіювати</button>
               <p id="noisyHint" class="noisy-hint" hidden>Шумно — піднесіть пристрій ближче до звуку</p>
             </div>
 
@@ -170,6 +171,7 @@
           <h2 class="modal-title">Переклад із солов'їної</h2>
           <div class="modal-head-actions">
             <div class="lang-switch" role="group" aria-label="Мова перекладу">
+              <button type="button" id="btnModalAuto" class="lang-btn" aria-pressed="false" hidden>Авто</button>
               <button type="button" id="btnModalUk" class="lang-btn active" aria-pressed="true">УКР</button>
               <button type="button" id="btnModalEn" class="lang-btn" aria-pressed="false">ENG</button>
             </div>
@@ -245,6 +247,35 @@
             <p id="videoProgRem" class="video-est"></p>
           </div>
           <button type="button" id="btnCancelVideo" class="btn-outline full">Скасувати</button>
+        </div>
+
+        <div id="videoReadyView" class="video-view" hidden>
+          <div class="video-preview-wrap">
+            <video id="videoPreview" class="video-preview" controls playsinline loop></video>
+          </div>
+          <div class="video-ready-meta">
+            <span id="videoReadyInfo" class="video-est"></span>
+            <button type="button" id="btnVideoReset" class="video-reset-btn">
+              <svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Інші параметри</span>
+            </button>
+          </div>
+          <p id="videoShareNote" class="video-share-note" hidden></p>
+          <div class="video-ready-actions">
+            <button type="button" id="btnShareVideo" class="btn-primary flex-1" hidden>
+              <span class="btn-inline-row">
+                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                <span>Поділитися</span>
+              </span>
+            </button>
+            <button type="button" id="btnDownloadVideo" class="btn-outline flex-1">
+              <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <span>Завантажити</span>
+            </button>
+          </div>
+          <p id="videoNoShareHint" class="video-no-share" hidden>
+            Пряме надсилання у соцмережі підтримується на телефоні — тут можна зберегти файл і додати його вручну.
+          </p>
         </div>
       </div>
     </div>

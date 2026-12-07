@@ -313,6 +313,25 @@ textarea {
   color: rgba(255, 255, 255, 0.45);
 }
 
+.ticker-open-hint {
+  margin: 6px 0 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition: color 150ms;
+}
+
+.ticker-open-hint:hover {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.ticker-open-hint[hidden] {
+  display: none;
+}
+
 .noisy-hint {
   margin: 8px 0 0;
   font-size: 12px;
@@ -924,6 +943,49 @@ textarea {
 .modal-empty { font-size: 14px; color: rgba(255, 255, 255, 0.45); }
 .modal-sep { margin: 0 8px; color: rgba(255, 255, 255, 0.4); }
 
+.modal-chunks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-chunk-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.chunk-lang-btn {
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms, color 150ms;
+}
+
+.chunk-lang-btn:hover {
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+.chunk-lang-btn.custom {
+  border-color: rgba(243, 212, 0, 0.7);
+  background: rgba(243, 212, 0, 0.15);
+  color: var(--sky);
+}
+
+.modal-chunk-text {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+}
+
 .uncertain-btn {
   display: inline-block;
   margin: 0 1px;
@@ -1050,3 +1112,61 @@ textarea {
   background: var(--sky);
   transition: width 150ms;
 }
+
+.ico-xs { width: 14px; height: 14px; flex: none; }
+
+.video-preview-wrap {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #000000;
+}
+
+.video-preview {
+  display: block;
+  max-height: 224px;
+  width: 100%;
+  background: #000000;
+  object-fit: contain;
+}
+
+.video-ready-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.video-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: color 150ms;
+}
+
+.video-reset-btn:hover { color: #ffffff; }
+
+.video-share-note {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.video-ready-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.video-no-share {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
