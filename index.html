@@ -102,6 +102,16 @@
           <!-- Режим «Заспівати» -->
           <section id="singSection" class="mode-section" hidden>
             <div class="input-group">
+              <div class="sing-toolbar">
+                <div class="lang-switch" role="group" aria-label="Мова тексту">
+                  <button type="button" id="btnSingUk" class="lang-btn active" aria-pressed="true">УКР</button>
+                  <button type="button" id="btnSingEn" class="lang-btn" aria-pressed="false">ENG</button>
+                </div>
+                <button type="button" id="btnForestToggle" class="forest-toggle" aria-pressed="false">
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>
+                  <span>Лісовий дощ</span>
+                </button>
+              </div>
               <textarea
                 id="singTextarea"
                 rows="3"
@@ -144,9 +154,15 @@
       <div class="modal-card modal-lg">
         <div class="modal-head">
           <h2 class="modal-title">Переклад із солов'їної</h2>
-          <button type="button" id="btnCloseMsg" class="modal-close" aria-label="Закрити">
-            <svg class="ico-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          </button>
+          <div class="modal-head-actions">
+            <div class="lang-switch" role="group" aria-label="Мова перекладу">
+              <button type="button" id="btnModalUk" class="lang-btn active" aria-pressed="true">УКР</button>
+              <button type="button" id="btnModalEn" class="lang-btn" aria-pressed="false">ENG</button>
+            </div>
+            <button type="button" id="btnCloseMsg" class="modal-close" aria-label="Закрити">
+              <svg class="ico-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
         </div>
         <div id="modalBody" class="modal-text-box"></div>
         <p id="modalUncertainHint" class="modal-hint" hidden>
