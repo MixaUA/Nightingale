@@ -112,6 +112,20 @@
                   <span>Лісовий дощ</span>
                 </button>
               </div>
+              <div id="rainSliderRow" class="rain-slider-row" hidden>
+                <span class="rain-slider-label">Гучність фону</span>
+                <input
+                  type="range"
+                  id="rainSlider"
+                  min="0"
+                  max="30"
+                  step="1"
+                  value="20"
+                  aria-label="Гучність фонового дощу"
+                  class="rain-slider"
+                />
+                <span id="rainLevelValue" class="rain-slider-val font-mono-num">20%</span>
+              </div>
               <textarea
                 id="singTextarea"
                 rows="3"
