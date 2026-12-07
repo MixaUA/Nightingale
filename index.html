@@ -14,7 +14,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
-    <script defer src="script.js"></script>
+    <script defer src="./solovey-core.js"></script>
+    <script defer src="./solovey-audio.js"></script>
+    <script defer src="./solovey-video.js"></script>
+    <script defer src="./solovey-qr.js"></script>
+    <script defer src="./solovey-app.js"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -37,7 +41,7 @@
       <!-- Панель керування -->
       <main class="panel-col">
         <div class="panel-inner">
-          <nav class="mode-nav" aria-label="Режим роботи">
+          <nav id="modeNav" class="mode-nav" aria-label="Режим роботи">
             <button type="button" id="tabListen" class="mode-btn active" aria-pressed="true" disabled>Слухати</button>
             <button type="button" id="tabSing" class="mode-btn" aria-pressed="false" disabled>Заспівати</button>
           </nav>
@@ -56,6 +60,44 @@
               <svg class="ico-sm yellow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
               <span>Спробувати демо-голос</span>
             </button>
+          </section>
+
+          <!-- Режим отримувача таємного QR-послання -->
+          <section id="secretSection" class="mode-section" hidden>
+            <div class="secret-header">
+              <h1 class="secret-title">Вам надіслали послання</h1>
+              <p id="secretSubtitle" class="secret-subtitle">Прослухайте спів, щоб розпізнати його, або збережіть запис на свій пристрій.</p>
+            </div>
+
+            <button type="button" id="btnSecretPlay" class="hero-circle-btn loading" aria-label="Завантаження: 0%" disabled>
+              <span id="secretLiquidLoader" class="lq" aria-hidden="true">
+                <span id="secretLiquidLevel" class="lq-level">
+                  <svg class="lq-wave lq-back" viewBox="0 -20 600 260" preserveAspectRatio="none">
+                    <path d="M0 0C50-26 100 26 200 0C250-26 300 26 400 0C450-26 500 26 600 0V240H0Z" />
+                  </svg>
+                  <svg class="lq-wave lq-front" viewBox="0 -20 600 260" preserveAspectRatio="none">
+                    <path d="M0 0C50 36 100-36 200 0C250 36 300-36 400 0C450 36 500-36 600 0V240H0Z" />
+                  </svg>
+                </span>
+              </span>
+              <span id="secretPlayIconWindow" class="ico-window" aria-hidden="true" hidden></span>
+            </button>
+
+            <div class="export-stack">
+              <div class="export-row">
+                <button type="button" id="btnSecretAudio" class="btn-outline flex-1" disabled>
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Зберегти аудіо</span>
+                </button>
+                <button type="button" id="btnSecretVideo" class="btn-outline flex-1" disabled>
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
+                  <span>Зберегти відео</span>
+                </button>
+              </div>
+              <div class="secret-exit-wrap">
+                <button type="button" id="btnExitSecret" class="secret-exit-btn">Відкрити «Соловейко» (розпізнати чи створити своє)</button>
+              </div>
+            </div>
           </section>
 
           <!-- Режим «Слухати» -->
@@ -127,16 +169,21 @@
                 />
                 <span id="rainLevelValue" class="rain-slider-val font-mono-num">20%</span>
               </div>
-              <textarea
-                id="singTextarea"
-                rows="3"
-                maxlength="240"
-                autocapitalize="characters"
-                spellcheck="false"
-                placeholder="ВВЕДІТЬ ТЕКСТ ДЛЯ ПЕРЕКЛАДУ…"
-                aria-label="Текст для перекладу на солов'їну"
-                class="sing-textarea"
-              ></textarea>
+              <div class="sing-input-box">
+                <textarea
+                  id="singTextarea"
+                  rows="3"
+                  maxlength="160"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="ВВЕДІТЬ ТЕКСТ ДЛЯ ПЕРЕКЛАДУ…"
+                  aria-label="Текст для перекладу на солов'їну"
+                  class="sing-textarea"
+                ></textarea>
+                <div class="sing-char-row">
+                  <span id="singCharCount" class="sing-char-count font-mono-num">0/160</span>
+                </div>
+              </div>
               <div id="playSegments" class="segments-row" hidden></div>
               <p id="singFeedback" class="sing-feedback" hidden></p>
             </div>
@@ -145,14 +192,20 @@
               <span id="playIconWindow" class="ico-window" aria-hidden="true"></span>
             </button>
 
-            <div class="export-row">
-              <button type="button" id="btnSaveAudio" class="btn-outline flex-1">
-                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                <span>Зберегти аудіо</span>
-              </button>
-              <button type="button" id="btnOpenVideo" class="btn-outline flex-1" title="Налаштувати та зберегти відео зі співом">
-                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
-                <span>Зберегти відео</span>
+            <div class="export-stack">
+              <div class="export-row">
+                <button type="button" id="btnSaveAudio" class="btn-outline flex-1">
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Зберегти аудіо</span>
+                </button>
+                <button type="button" id="btnOpenVideo" class="btn-outline flex-1" title="Налаштувати та зберегти відео зі співом">
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
+                  <span>Зберегти відео</span>
+                </button>
+              </div>
+              <button type="button" id="btnOpenQr" class="btn-qr">
+                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+                <span>QR-посилання на послання</span>
               </button>
             </div>
           </section>
@@ -276,6 +329,39 @@
           <p id="videoNoShareHint" class="video-no-share" hidden>
             Пряме надсилання у соцмережі підтримується на телефоні — тут можна зберегти файл і додати його вручну.
           </p>
+        </div>
+      </div>
+    </div>
+    <!-- Модалка QR-послання -->
+    <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="QR-посилання на послання" hidden>
+      <div class="modal-card modal-sm">
+        <div class="modal-head">
+          <h2 class="modal-title">QR-послання</h2>
+          <button type="button" id="btnCloseQr" class="modal-close" aria-label="Закрити">
+            <svg class="ico-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <p id="qrErrorBox" class="qr-error-box" hidden></p>
+
+        <div id="qrBody" class="qr-body">
+          <div class="qr-frame-wrap">
+            <div class="qr-frame">
+              <canvas id="qrCanvas" class="qr-canvas" aria-label="QR-код послання"></canvas>
+            </div>
+          </div>
+          <p class="qr-hint">Отримувач почує спів соловейка, а сам текст буде приховано.</p>
+          <p id="qrLocalHint" class="qr-local-hint" hidden>Щоб QR відкривався на іншому телефоні, завантажте проєкт на сайт (https).</p>
+          <div class="qr-actions">
+            <button type="button" id="btnSaveQr" class="btn-primary flex-1">
+              <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <span>Зберегти QR</span>
+            </button>
+            <button type="button" id="btnCopyQrLink" class="btn-outline flex-1">
+              <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              <span>Копіювати лінк</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
