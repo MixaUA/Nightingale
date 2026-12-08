@@ -9,12 +9,18 @@
     MAX_SING_CHARS,
     MAX_RAIN_LEVEL,
     DEFAULT_RAIN_LEVEL,
+    resolveSingLang,
+    loadSavedUiLang,
+    saveUiLang,
+    getStrings,
     resolveDecodedMessage,
     saveCachedScore,
     loadCachedScore,
     generateDemoScore,
     buildSecretUrl,
     parseSecretHash,
+    formatTimerSec,
+    getSocialShareTargets,
     rainLevelToGain,
     getCachedRainAmbienceLoop,
     getRainAmbienceLoop,
@@ -29,14 +35,6 @@
   } = S;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const LOAD_MESSAGES = [
-    [15, 'Вистежуємо пташку, чекайте'],
-    [30, 'Ловимо перші трелі, чекайте'],
-    [50, 'Знову ці цвіркуни, чекайте'],
-    [70, 'Фільтруємо спів, чекайте'],
-    [88, 'Соловей, це ти? Чекайте'],
-    [101, 'Перевіряємо ще раз, чекайте'],
-  ];
 
   const WAVE_AMP = 0.052;
   function filledAt(b) {
@@ -72,14 +70,19 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
+  const COPY_SVG = '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+  const COPY_XS_SVG = '<svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+  const CHECK_SVG = '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  const CHECK_XS_SVG = '<svg class="ico-xs yellow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   const ICONS = {
     mic: '<svg class="ico-main ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>',
     stop: '<svg class="ico-stop" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="2" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>',
     search: '<svg class="ico-search" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
     play: '<svg class="ico-lg play-nudge" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="1.5" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
-    copy: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Скопіювати</span>',
-    check: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Скопійовано</span>',
-    copyLink: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Копіювати лінк</span>',
+    copy: (label) => `${COPY_SVG}<span>${label}</span>`,
+    copyXs: (label) => `${COPY_XS_SVG}<span>${label}</span>`,
+    check: (label) => `${CHECK_SVG}<span>${label}</span>`,
+    checkXs: (label) => `${CHECK_XS_SVG}<span>${label}</span>`,
   };
 
   function svgEl(tag, attrs) {
@@ -142,11 +145,13 @@
       toggledCharIds: new Set(),
       noisy: false,
       modalOpen: false,
-      singLang: 'uk',
+      uiLang: loadSavedUiLang(),
       forestEnabled: false,
       rainLevel: DEFAULT_RAIN_LEVEL,
       inputText: '',
       playing: false,
+      playElapsedSec: 0,
+      secretTotalSec: 0,
       playSegments: [],
       activeSegIdx: -1,
       singFeedback: '',
@@ -162,32 +167,66 @@
       readyVideo: null,
       videoShareNote: '',
       qrModalOpen: false,
+      qrShareOpen: false,
+      qrCopied: false,
       qrUrl: '',
       qrMatrix: null,
       qrError: '',
       secretPayload: parseSecretHash(window.location.hash),
+      secretShareOpen: false,
+      secretCopied: false,
       pendingMic: false,
       cancelStart: false,
       videoAbort: null,
+      userCanceledVideo: false,
     };
+
+    const t = () => getStrings(state.uiLang);
 
     // Elements
     const scoreInput = document.getElementById('scoreInput');
     const audioInput = document.getElementById('audioInput');
+    const heroBaseSvg = document.getElementById('heroBaseSvg');
     const voiceEl = document.getElementById('voice');
+    const panelTopBar = document.getElementById('panelTopBar');
     const modeNav = document.getElementById('modeNav');
     const tabListen = document.getElementById('tabListen');
     const tabSing = document.getElementById('tabSing');
+    const uiLangSwitch = document.getElementById('uiLangSwitch');
+    const btnUiUk = document.getElementById('btnUiUk');
+    const btnUiEn = document.getElementById('btnUiEn');
     const needsScoreSection = document.getElementById('needsScoreSection');
+    const needsScoreTextBefore = document.getElementById('needsScoreTextBefore');
+    const needsScoreTextAfter = document.getElementById('needsScoreTextAfter');
+    const btnPickScoreText = document.getElementById('btnPickScoreText');
+    const btnDemoScoreText = document.getElementById('btnDemoScoreText');
     const secretSection = document.getElementById('secretSection');
+    const secretTitle = document.getElementById('secretTitle');
     const secretSubtitle = document.getElementById('secretSubtitle');
     const btnSecretPlay = document.getElementById('btnSecretPlay');
     const secretLiquidLoader = document.getElementById('secretLiquidLoader');
     const secretLiquidLevel = document.getElementById('secretLiquidLevel');
     const secretPlayIconWindow = document.getElementById('secretPlayIconWindow');
+    const secretTimeline = document.getElementById('secretTimeline');
+    const secretProgressTrack = document.getElementById('secretProgressTrack');
+    const secretProgressFill = document.getElementById('secretProgressFill');
+    const secretElapsedSec = document.getElementById('secretElapsedSec');
+    const secretRemainingSec = document.getElementById('secretRemainingSec');
+    const secretHowTitle = document.getElementById('secretHowTitle');
+    const secretHowDesc = document.getElementById('secretHowDesc');
+    const btnSecretOpenReader = document.getElementById('btnSecretOpenReader');
+    const btnSecretOpenReaderText = document.getElementById('btnSecretOpenReaderText');
     const btnSecretAudio = document.getElementById('btnSecretAudio');
+    const btnSecretAudioText = document.getElementById('btnSecretAudioText');
     const btnSecretVideo = document.getElementById('btnSecretVideo');
-    const btnExitSecret = document.getElementById('btnExitSecret');
+    const btnSecretVideoText = document.getElementById('btnSecretVideoText');
+    const btnSecretShare = document.getElementById('btnSecretShare');
+    const btnSecretShareText = document.getElementById('btnSecretShareText');
+    const secretSharePanel = document.getElementById('secretSharePanel');
+    const secretShareViaLabel = document.getElementById('secretShareViaLabel');
+    const secretShareLinks = document.getElementById('secretShareLinks');
+    const btnCopySecretLink = document.getElementById('btnCopySecretLink');
+    const btnSecretCreateOwn = document.getElementById('btnSecretCreateOwn');
     const listenSection = document.getElementById('listenSection');
     const singSection = document.getElementById('singSection');
     const btnPickScore = document.getElementById('btnPickScore');
@@ -204,11 +243,13 @@
     const liquidLevel = document.getElementById('liquidLevel');
     const listenIconWindow = document.getElementById('listenIconWindow');
     const btnDecodeFile = document.getElementById('btnDecodeFile');
+    const btnDecodeFileText = document.getElementById('btnDecodeFileText');
     const btnClearListen = document.getElementById('btnClearListen');
-    const btnSingUk = document.getElementById('btnSingUk');
-    const btnSingEn = document.getElementById('btnSingEn');
+    const btnClearListenText = document.getElementById('btnClearListenText');
     const btnForestToggle = document.getElementById('btnForestToggle');
+    const btnForestText = document.getElementById('btnForestText');
     const rainSliderRow = document.getElementById('rainSliderRow');
+    const rainSliderLabel = document.getElementById('rainSliderLabel');
     const rainSlider = document.getElementById('rainSlider');
     const rainLevelValue = document.getElementById('rainLevelValue');
     const singTextarea = document.getElementById('singTextarea');
@@ -218,12 +259,17 @@
     const btnPlay = document.getElementById('btnPlay');
     const playIconWindow = document.getElementById('playIconWindow');
     const btnSaveAudio = document.getElementById('btnSaveAudio');
+    const btnSaveAudioText = document.getElementById('btnSaveAudioText');
     const btnOpenVideo = document.getElementById('btnOpenVideo');
+    const btnOpenVideoText = document.getElementById('btnOpenVideoText');
     const btnOpenQr = document.getElementById('btnOpenQr');
+    const btnOpenQrText = document.getElementById('btnOpenQrText');
     const scoreFooter = document.getElementById('scoreFooter');
     const btnChangeScore = document.getElementById('btnChangeScore');
 
     const messageModal = document.getElementById('messageModal');
+    const msgModalTitle = document.getElementById('msgModalTitle');
+    const msgLangSwitch = document.getElementById('msgLangSwitch');
     const btnModalAuto = document.getElementById('btnModalAuto');
     const btnModalUk = document.getElementById('btnModalUk');
     const btnModalEn = document.getElementById('btnModalEn');
@@ -231,6 +277,7 @@
     const modalBody = document.getElementById('modalBody');
     const modalUncertainHint = document.getElementById('modalUncertainHint');
     const btnModalClear = document.getElementById('btnModalClear');
+    const btnModalClearText = document.getElementById('btnModalClearText');
     const btnModalCopy = document.getElementById('btnModalCopy');
     const copyBtnContent = document.getElementById('copyBtnContent');
 
@@ -239,8 +286,13 @@
     const btnCloseVideo = document.getElementById('btnCloseVideo');
     const videoSetupView = document.getElementById('videoSetupView');
     const videoProgressView = document.getElementById('videoProgressView');
+    const videoOrientLabel = document.getElementById('videoOrientLabel');
     const optPortrait = document.getElementById('optPortrait');
     const optLandscape = document.getElementById('optLandscape');
+    const videoQualityLabel = document.getElementById('videoQualityLabel');
+    const videoQualFast = document.getElementById('videoQualFast');
+    const videoQualMedium = document.getElementById('videoQualMedium');
+    const videoQualHigh = document.getElementById('videoQualHigh');
     const qualityBtns = Array.from(document.querySelectorAll('[data-quality]'));
     const videoDurationEst = document.getElementById('videoDurationEst');
     const btnStartVideo = document.getElementById('btnStartVideo');
@@ -253,36 +305,179 @@
     const videoPreview = document.getElementById('videoPreview');
     const videoReadyInfo = document.getElementById('videoReadyInfo');
     const btnVideoReset = document.getElementById('btnVideoReset');
+    const btnVideoResetText = document.getElementById('btnVideoResetText');
     const videoShareNoteEl = document.getElementById('videoShareNote');
     const btnShareVideo = document.getElementById('btnShareVideo');
+    const btnShareVideoText = document.getElementById('btnShareVideoText');
     const btnDownloadVideo = document.getElementById('btnDownloadVideo');
+    const btnDownloadVideoText = document.getElementById('btnDownloadVideoText');
     const videoNoShareHint = document.getElementById('videoNoShareHint');
 
     const qrModal = document.getElementById('qrModal');
+    const qrModalTitle = document.getElementById('qrModalTitle');
     const btnCloseQr = document.getElementById('btnCloseQr');
     const qrErrorBox = document.getElementById('qrErrorBox');
     const qrBody = document.getElementById('qrBody');
     const qrCanvas = document.getElementById('qrCanvas');
+    const qrHint = document.getElementById('qrHint');
     const qrLocalHint = document.getElementById('qrLocalHint');
     const btnSaveQr = document.getElementById('btnSaveQr');
+    const btnSaveQrText = document.getElementById('btnSaveQrText');
+    const btnShareQr = document.getElementById('btnShareQr');
+    const btnShareQrText = document.getElementById('btnShareQrText');
+    const qrSharePanel = document.getElementById('qrSharePanel');
+    const qrShareViaLabel = document.getElementById('qrShareViaLabel');
+    const qrShareLinks = document.getElementById('qrShareLinks');
     const btnCopyQrLink = document.getElementById('btnCopyQrLink');
 
     const videoSupported = isVideoExportSupported();
     if (!videoSupported) {
       btnOpenVideo.disabled = true;
-      btnOpenVideo.title = 'Запис відео не підтримується цим браузером';
       btnSecretVideo.disabled = true;
     }
 
+    function isMobileUa() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    }
+
+    function renderShareLinks(container, url, text) {
+      container.innerHTML = '';
+      for (const target of getSocialShareTargets(url, text)) {
+        const a = document.createElement('a');
+        a.href = target.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'share-link-pill';
+        a.textContent = target.label;
+        container.appendChild(a);
+      }
+    }
+
+    function updateSecretTotalSec() {
+      if (
+        !state.secretPayload ||
+        state.engineState === 'loading' ||
+        state.engineState === 'needs-score' ||
+        state.engineState === 'failed' ||
+        !engine.isReady()
+      ) {
+        state.secretTotalSec = 0;
+        return;
+      }
+      const assembled = engine.assemble(state.secretPayload.text, state.secretPayload.lang);
+      state.secretTotalSec = assembled.y.length / engine.getSampleRate();
+    }
+
+    function updateSecretTimelineDom() {
+      const total = state.secretTotalSec;
+      secretTimeline.hidden = !(state.secretPayload && total > 0);
+      if (secretTimeline.hidden) return;
+      const elapsed = state.playElapsedSec;
+      const frac = total > 0 ? Math.min(1, Math.max(0, elapsed / total)) : 0;
+      const rem = state.playing ? Math.max(0, total - elapsed) : total;
+      secretProgressTrack.setAttribute('aria-valuemax', String(Math.ceil(total)));
+      secretProgressTrack.setAttribute('aria-valuenow', String(Math.round(elapsed)));
+      secretProgressFill.style.width = `${(frac * 100).toFixed(2)}%`;
+      secretElapsedSec.textContent = formatTimerSec(elapsed);
+      secretRemainingSec.textContent = formatTimerSec(rem);
+      secretRemainingSec.classList.toggle('active', state.playing);
+    }
+
+    function applyStaticUiStrings() {
+      const s = t();
+      document.documentElement.lang = state.uiLang;
+      document.title = s.appTitle;
+      heroBaseSvg.setAttribute('aria-label', s.heroAriaLabel);
+      modeNav.setAttribute('aria-label', s.modeNavLabel);
+      uiLangSwitch.setAttribute('aria-label', s.uiLangLabel);
+      tabListen.textContent = s.tabListen;
+      tabSing.textContent = s.tabSing;
+
+      btnUiUk.classList.toggle('active', state.uiLang === 'uk');
+      btnUiEn.classList.toggle('active', state.uiLang === 'en');
+      btnUiUk.setAttribute('aria-pressed', String(state.uiLang === 'uk'));
+      btnUiEn.setAttribute('aria-pressed', String(state.uiLang === 'en'));
+
+      needsScoreTextBefore.textContent = s.needsScoreDescBefore;
+      needsScoreTextAfter.textContent = s.needsScoreDescAfter;
+      btnPickScoreText.textContent = s.pickScoreBtn;
+      btnDemoScoreText.textContent = s.demoScoreBtn;
+
+      secretTitle.textContent = s.secretTitle;
+      secretProgressTrack.setAttribute('aria-label', s.secretTimelineAria);
+      secretHowTitle.textContent = s.secretHowTitle;
+      secretHowDesc.textContent = s.secretHowDesc;
+      btnSecretOpenReaderText.textContent = s.secretOpenReaderBtn;
+      btnSecretAudioText.textContent = s.saveAudio;
+      btnSecretVideoText.textContent = s.saveVideo;
+      btnSecretVideo.title = s.saveVideoTitle(videoSupported);
+      btnSecretShareText.textContent = s.secretShareBtn;
+      secretShareViaLabel.textContent = s.shareViaLabel;
+      btnSecretCreateOwn.textContent = s.secretCreateOwnBtn;
+
+      tickerOpenHint.textContent = s.listenOpenHint;
+      noisyHint.textContent = s.listenNoisyHint;
+      btnDecodeFile.setAttribute('aria-label', s.decodeFileAria);
+      btnDecodeFile.title = s.decodeFileAria;
+      btnDecodeFileText.textContent = s.decodeFileBtn;
+      btnClearListen.setAttribute('aria-label', s.clearTextAria);
+      btnClearListen.title = s.clearTextAria;
+      btnClearListenText.textContent = s.clearBtn;
+
+      btnForestText.textContent = s.forestRain;
+      rainSliderLabel.textContent = s.bgVolume;
+      rainSlider.setAttribute('aria-label', s.bgVolumeAria);
+      singTextarea.placeholder = s.singPlaceholder;
+      singTextarea.setAttribute('aria-label', s.singTextareaAria);
+      btnSaveAudioText.textContent = s.saveAudio;
+      btnOpenVideoText.textContent = s.saveVideo;
+      btnOpenVideo.title = s.saveVideoTitle(videoSupported);
+      btnOpenQrText.textContent = s.qrLinkBtn;
+
+      messageModal.setAttribute('aria-label', s.msgModalAria);
+      msgModalTitle.textContent = s.msgModalTitle;
+      msgLangSwitch.setAttribute('aria-label', s.msgModalLangGroupAria);
+      btnModalAuto.textContent = s.langAuto;
+      btnModalUk.textContent = s.langUk;
+      btnModalEn.textContent = s.langEn;
+      btnCloseMsg.setAttribute('aria-label', s.closeAria);
+      modalUncertainHint.textContent = s.msgUncertainHint;
+      btnModalClearText.textContent = s.clearBtn;
+
+      videoModal.setAttribute('aria-label', s.videoModalAria);
+      videoOrientLabel.textContent = s.videoOrientationLabel;
+      videoQualityLabel.textContent = s.videoQualityLabel;
+      videoQualFast.textContent = s.videoQualityFast;
+      videoQualMedium.textContent = s.videoQualityMedium;
+      videoQualHigh.textContent = s.videoQualityHigh;
+      btnStartVideo.textContent = s.videoRecordBtn;
+      btnCancelVideo.textContent = s.cancelBtn;
+      btnVideoResetText.textContent = s.videoOtherParams;
+      btnShareVideoText.textContent = s.videoShareBtn;
+      btnDownloadVideoText.textContent = s.videoDownloadBtn;
+      videoNoShareHint.textContent = s.videoNoShareHint;
+
+      qrModal.setAttribute('aria-label', s.qrModalAria);
+      qrModalTitle.textContent = s.qrModalTitle;
+      btnCloseQr.setAttribute('aria-label', s.closeAria);
+      qrCanvas.setAttribute('aria-label', s.qrCanvasAria);
+      qrHint.textContent = s.qrHint;
+      qrLocalHint.textContent = s.qrLocalHint;
+      btnSaveQrText.textContent = s.qrSaveBtn;
+      btnShareQrText.textContent = s.qrShareBtn;
+      qrShareViaLabel.textContent = s.shareViaLabel;
+    }
+
     function getActiveSingText() { return state.secretPayload ? state.secretPayload.text : state.inputText; }
-    function getActiveSingLang() { return state.secretPayload ? state.secretPayload.lang : state.singLang; }
+    function getActiveSingLang() { return state.secretPayload ? state.secretPayload.lang : resolveSingLang(state.inputText); }
     function getActiveForest() { return state.secretPayload ? state.secretPayload.forest : state.forestEnabled; }
     function getActiveRainLevel() { return state.secretPayload ? state.secretPayload.rainLevel : state.rainLevel; }
 
     function getLoadPhrase() {
+      const s = t();
       const loadPct = Math.max(0, Math.min(100, Math.round(state.loadFrac * 100)));
-      const match = LOAD_MESSAGES.find(([limit]) => loadPct < limit);
-      const base = match ? match[1] : LOAD_MESSAGES[LOAD_MESSAGES.length - 1][1];
+      const match = s.loadMessages.find(([limit]) => loadPct < limit);
+      const base = match ? match[1] : s.loadMessages[s.loadMessages.length - 1][1];
       return base + '.'.repeat(state.loadDots) + '\u2008'.repeat(3 - state.loadDots);
     }
 
@@ -320,6 +515,7 @@
     }
 
     function updateTickerDisplay() {
+      const s = t();
       if (state.secretPayload && state.engineState === 'loading') {
         secretSubtitle.textContent = getLoadPhrase();
       }
@@ -329,12 +525,12 @@
 
       let text = '';
       if (state.engineState === 'loading') text = loadPhrase;
-      else if (state.engineState === 'decoding') text = 'Читаю спів соловейка…';
+      else if (state.engineState === 'decoding') text = s.listenDecoding;
       else if (decodedRaw) text = decodedRaw;
       else if (state.statusMessage) text = state.statusMessage;
-      else if (state.engineState === 'listening') text = 'Слухаю соловейка…';
+      else if (state.engineState === 'listening') text = s.listenListening;
 
-      const placeholder = 'Натисніть на мікрофон і піднесіть до джерела співу';
+      const placeholder = s.listenPlaceholder;
       const formatted = text.replace(/~+$/, '').replace(/~/g, DOT);
       const display = (formatted || placeholder).replace(/^\u2003|\u2003$/g, '');
       const isPlaceholder = !formatted;
@@ -349,6 +545,7 @@
       const clickable = decodedRaw.length > 0 && !!formatted;
       tickerWrap.classList.toggle('clickable', clickable);
       tickerWrap.setAttribute('role', clickable ? 'button' : '');
+      tickerWrap.setAttribute('aria-label', clickable ? s.listenTickerAria : '');
       tickerWrap.tabIndex = clickable ? 0 : -1;
 
       const singleW = singleMeasure.getBoundingClientRect().width;
@@ -383,6 +580,7 @@
     }
 
     function renderCharNode(c) {
+      const s = t();
       if (c.sym === SEP) {
         const sep = document.createElement('span');
         sep.className = 'modal-sep'; sep.textContent = '•';
@@ -392,7 +590,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'uncertain-btn';
-        btn.title = `Натисніть, щоб замінити на «${c.second}»`;
+        btn.title = s.msgAltTitle(c.second);
         btn.textContent = c.sym === ' ' ? '␣' : c.sym;
         btn.onclick = () => {
           if (state.toggledCharIds.has(c.id)) state.toggledCharIds.delete(c.id);
@@ -407,6 +605,7 @@
     function renderMessageModal() {
       messageModal.hidden = !state.modalOpen;
       if (!state.modalOpen) return;
+      const s = t();
 
       const resolved = getResolved();
       const isMultiChunk = resolved.chunks.length >= 2;
@@ -430,7 +629,7 @@
       if (!visible.length) {
         const sp = document.createElement('span');
         sp.className = 'modal-empty';
-        sp.textContent = 'Поки що порожньо';
+        sp.textContent = s.msgEmpty;
         modalBody.appendChild(sp);
       } else if (isMultiChunk) {
         const wrap = document.createElement('div');
@@ -441,8 +640,9 @@
           const badge = document.createElement('button');
           badge.type = 'button';
           badge.className = 'chunk-lang-btn' + (chunk.lang !== chunk.autoLang ? ' custom' : '');
-          badge.title = `Перемкнути мову фрази (${chunk.lang === 'uk' ? 'ENG' : 'УКР'})`;
-          badge.textContent = chunk.lang === 'en' ? 'ENG' : 'УКР';
+          const nextCode = chunk.lang === 'uk' ? s.langEn : s.langUk;
+          badge.title = s.msgChunkSwitchTitle(nextCode);
+          badge.textContent = chunk.lang === 'en' ? s.langEn : s.langUk;
           badge.onclick = () => {
             const nextLang = chunk.lang === 'uk' ? 'en' : 'uk';
             if (state.manualLangOverride) {
@@ -476,12 +676,13 @@
       modalUncertainHint.hidden = !hasUncertain;
       btnModalCopy.disabled = !plainText;
       btnModalCopy.dataset.plain = plainText;
-      copyBtnContent.innerHTML = ICONS.copy;
+      copyBtnContent.innerHTML = ICONS.copy(s.copyBtn);
     }
 
     function formatSizeMb(bytes) {
+      const units = t().sizeUnits;
       const mb = bytes / (1024 * 1024);
-      return mb >= 0.1 ? `${mb.toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+      return mb >= 0.1 ? `${mb.toFixed(1)} ${units[0]}` : `${Math.max(1, Math.round(bytes / 1024))} ${units[1]}`;
     }
 
     function clearReadyVideo() {
@@ -500,10 +701,11 @@
     function renderVideoModal() {
       videoModal.hidden = !state.videoModalOpen;
       if (!state.videoModalOpen) return;
+      const s = t();
 
       const rv = state.readyVideo;
-      videoModalTitle.textContent = state.exportingVideo ? 'Запис відео' : rv ? 'Відео готове' : 'Зберегти відео';
-      btnCloseVideo.setAttribute('aria-label', state.exportingVideo ? 'Скасувати запис' : 'Закрити');
+      videoModalTitle.textContent = state.exportingVideo ? s.videoTitleRecording : rv ? s.videoTitleReady : s.videoTitleSetup;
+      btnCloseVideo.setAttribute('aria-label', state.exportingVideo ? s.cancelRecordAria : s.closeAria);
       videoSetupView.hidden = state.exportingVideo || !!rv;
       videoProgressView.hidden = !state.exportingVideo;
       videoReadyView.hidden = state.exportingVideo || !rv;
@@ -511,10 +713,10 @@
       if (state.exportingVideo) {
         const pct = Math.max(0, Math.min(100, Math.round(state.videoFrac * 100)));
         const remSec = Math.max(0, Math.ceil(state.videoTotalSec - state.videoElapsedSec));
-        videoProgOrient.textContent = state.videoOrientation === 'portrait' ? 'Вертикальне 9:16' : 'Широкоформатне 16:9';
+        videoProgOrient.textContent = state.videoOrientation === 'portrait' ? s.videoOrientPortraitLabel : s.videoOrientLandscapeLabel;
         videoProgPct.textContent = `${pct}%`;
         videoProgBar.style.width = `${pct}%`;
-        videoProgRem.textContent = remSec > 0 ? `Залишилось близько ${remSec} с` : 'Майже готово…';
+        videoProgRem.textContent = remSec > 0 ? s.videoRemaining(remSec) : s.videoAlmostDone;
       } else if (rv) {
         if (videoPreview.getAttribute('src') !== rv.previewUrl) {
           videoPreview.src = rv.previewUrl;
@@ -529,13 +731,14 @@
         optPortrait.classList.toggle('active', state.videoOrientation === 'portrait');
         optLandscape.classList.toggle('active', state.videoOrientation === 'landscape');
         qualityBtns.forEach((b) => b.classList.toggle('active', b.dataset.quality === state.videoQuality));
-        videoDurationEst.textContent = `Тривалість запису — близько ${Math.max(1, Math.ceil(state.videoEstimatedSec))} с`;
+        videoDurationEst.textContent = s.videoDurationEst(Math.max(1, Math.ceil(state.videoEstimatedSec)));
       }
     }
 
     function renderQrModal() {
       qrModal.hidden = !state.qrModalOpen;
       if (!state.qrModalOpen) return;
+      const s = t();
       if (state.qrError) {
         qrErrorBox.hidden = false;
         qrErrorBox.textContent = state.qrError;
@@ -547,12 +750,23 @@
           renderQrToCanvas(qrCanvas, state.qrMatrix, 560);
         }
         qrLocalHint.hidden = window.location.protocol !== 'file:';
-        btnCopyQrLink.innerHTML = ICONS.copyLink;
+        btnShareQr.classList.toggle('active', state.qrShareOpen);
+        btnShareQr.setAttribute('aria-expanded', String(state.qrShareOpen));
+        qrSharePanel.hidden = !state.qrShareOpen;
+        if (state.qrShareOpen) {
+          renderShareLinks(qrShareLinks, state.qrUrl, s.secretShareText);
+        }
+        btnCopyQrLink.innerHTML = state.qrCopied
+          ? ICONS.check(s.copiedBtn)
+          : ICONS.copy(s.qrCopyLinkBtn);
       }
     }
 
     function render() {
+      applyStaticUiStrings();
+      const s = t();
       const isSecret = !!state.secretPayload;
+      panelTopBar.hidden = isSecret;
       modeNav.hidden = isSecret;
 
       const lockNav = state.engineState === 'loading' || state.engineState === 'needs-score';
@@ -587,9 +801,9 @@
       btnListen.classList.toggle('pop', state.popping);
       btnListen.setAttribute('aria-pressed', String(state.engineState === 'listening'));
       btnListen.setAttribute('aria-label',
-        state.engineState === 'loading' ? `Завантаження: ${loadPct}%`
-        : state.engineState === 'listening' ? 'Зупинити розпізнавання'
-        : state.engineState === 'decoding' ? 'Розпізнавання аудіофайлу' : 'Розпочати розпізнавання'
+        state.engineState === 'loading' ? s.loadingAria(loadPct)
+        : state.engineState === 'listening' ? s.listenMicStopAria
+        : state.engineState === 'decoding' ? s.listenDecodingAria : s.listenMicStartAria
       );
 
       liquidLoader.hidden = state.engineState !== 'loading';
@@ -610,18 +824,17 @@
 
       // Secret recipient controls
       const singDisabled = state.engineState !== 'idle' || state.exportingVideo;
+      updateSecretTotalSec();
+      updateSecretTimelineDom();
       if (isSecret) {
-        secretSubtitle.textContent = state.engineState === 'loading'
-          ? getLoadPhrase()
-          : 'Прослухайте спів, щоб розпізнати його, або збережіть запис на свій пристрій.';
+        secretSubtitle.textContent = state.engineState === 'loading' ? getLoadPhrase() : s.secretSubtitle;
         btnSecretPlay.disabled = singDisabled;
         btnSecretPlay.classList.toggle('loading', state.engineState === 'loading');
         btnSecretPlay.classList.toggle('rec', state.playing);
         btnSecretPlay.classList.toggle('dim', state.engineState !== 'idle' && state.engineState !== 'loading');
         btnSecretPlay.classList.toggle('pop', state.popping);
         btnSecretPlay.setAttribute('aria-label',
-          state.engineState === 'loading' ? `Завантаження: ${loadPct}%`
-          : state.playing ? 'Зупинити спів' : 'Прослухати послання'
+          state.engineState === 'loading' ? s.loadingAria(loadPct) : s.secretPlayStopAria(state.playing)
         );
         secretLiquidLoader.hidden = state.engineState !== 'loading';
         secretPlayIconWindow.hidden = state.engineState === 'loading';
@@ -630,17 +843,21 @@
         }
         btnSecretAudio.disabled = singDisabled;
         btnSecretVideo.disabled = singDisabled || !videoSupported;
+        btnSecretShare.classList.toggle('active', state.secretShareOpen);
+        btnSecretShare.setAttribute('aria-expanded', String(state.secretShareOpen));
+        secretSharePanel.hidden = !state.secretShareOpen;
+        if (state.secretShareOpen) {
+          renderShareLinks(secretShareLinks, window.location.href, s.secretShareText);
+        }
+        btnCopySecretLink.innerHTML = state.secretCopied
+          ? ICONS.checkXs(s.copiedBtn)
+          : ICONS.copyXs(s.qrCopyLinkBtn);
       }
 
-      // Sing controls
+      // Sing controls (automatic language detection)
       const singInputDisabled = state.engineState === 'loading' || state.engineState === 'failed';
-      btnSingUk.disabled = singInputDisabled;
-      btnSingEn.disabled = singInputDisabled;
+
       btnForestToggle.disabled = singInputDisabled;
-      btnSingUk.classList.toggle('active', state.singLang === 'uk');
-      btnSingEn.classList.toggle('active', state.singLang === 'en');
-      btnSingUk.setAttribute('aria-pressed', String(state.singLang === 'uk'));
-      btnSingEn.setAttribute('aria-pressed', String(state.singLang === 'en'));
       btnForestToggle.classList.toggle('active', state.forestEnabled);
       btnForestToggle.setAttribute('aria-pressed', String(state.forestEnabled));
       rainSliderRow.hidden = !state.forestEnabled;
@@ -649,7 +866,6 @@
       rainLevelValue.textContent = `${state.rainLevel}%`;
 
       singTextarea.disabled = singInputDisabled;
-      singTextarea.placeholder = state.singLang === 'en' ? 'ENTER TEXT TO TRANSLATE…' : 'ВВЕДІТЬ ТЕКСТ ДЛЯ ПЕРЕКЛАДУ…';
       if (singTextarea.value !== state.inputText) singTextarea.value = state.inputText;
       singCharCount.textContent = `${state.inputText.length}/${MAX_SING_CHARS}`;
       singCharCount.classList.toggle('limit', state.inputText.length >= MAX_SING_CHARS);
@@ -658,10 +874,13 @@
       if (!playSegmentsEl.hidden) {
         playSegmentsEl.innerHTML = '';
         state.playSegments.forEach((seg, idx) => {
-          if ((idx === 0 || idx === state.playSegments.length - 1) && seg.sym === SEP) return;
+          const isBoundarySep = (idx === 0 || idx === state.playSegments.length - 1) && seg.sym === SEP;
+          const isDuplicateMidSep = seg.sym === SEP && idx > 0 && state.playSegments[idx - 1].sym === SEP;
+          if (isBoundarySep || isDuplicateMidSep) return;
           const span = document.createElement('span');
           span.className = 'seg-pill' + (idx === state.activeSegIdx ? ' active' : idx < state.activeSegIdx ? ' done' : '');
-          span.textContent = seg.sym === SEP ? '•' : seg.sym === ' ' ? '␣' : seg.sym.toLocaleUpperCase(state.singLang === 'en' ? 'en' : 'uk');
+          const charLocale = /^[a-z]$/i.test(seg.sym) ? 'en' : 'uk';
+          span.textContent = seg.sym === SEP ? '•' : seg.sym === ' ' ? '␣' : seg.sym.toLocaleUpperCase(charLocale);
           playSegmentsEl.appendChild(span);
         });
       }
@@ -672,7 +891,7 @@
       btnPlay.disabled = singDisabled;
       btnPlay.classList.toggle('rec', state.playing);
       btnPlay.classList.toggle('dim', singDisabled);
-      btnPlay.setAttribute('aria-label', state.playing ? 'Зупинити спів' : 'Заспівати');
+      btnPlay.setAttribute('aria-label', s.singPlayAria(state.playing));
       playIconWindow.innerHTML = state.playing ? ICONS.stop : ICONS.play;
       btnSaveAudio.disabled = singDisabled;
       btnOpenVideo.disabled = singDisabled || !videoSupported;
@@ -681,7 +900,7 @@
       const showFooter = state.scoreSource !== null && state.scoreSource !== 'server' && state.engineState !== 'needs-score' && state.engineState !== 'loading';
       scoreFooter.hidden = !showFooter;
       if (showFooter) {
-        btnChangeScore.textContent = state.scoreSource === 'demo' ? 'Демо-голос · завантажити solovey-score.json' : 'Змінити партитуру';
+        btnChangeScore.textContent = state.scoreSource === 'demo' ? s.scoreFooterDemo : s.scoreFooterChange;
       }
 
       updateTickerDisplay();
@@ -728,18 +947,27 @@
           setTimeout(() => { state.popping = false; render(); }, 960);
         }, 380);
       } catch (err) {
-        state.statusMessage = (err && err.message) || 'Не вдалося підготувати розпізнавання. Спробуйте іншу партитуру.';
+        state.statusMessage = (err && err.message) || t().scoreBuildErr;
         state.engineState = 'failed';
         render();
       }
     }
 
     async function stopAllActivity() {
-      if (state.videoAbort) state.videoAbort.abort();
+      if (state.videoAbort) {
+        state.userCanceledVideo = true;
+        state.videoAbort.abort();
+      }
       clearReadyVideo();
       state.videoModalOpen = false;
       state.qrModalOpen = false;
-      if (state.playing) { engine.stopPlayback(); state.playing = false; state.activeSegIdx = -1; }
+      state.qrShareOpen = false;
+      if (state.playing) {
+        engine.stopPlayback();
+        state.playing = false;
+        state.playElapsedSec = 0;
+        state.activeSegIdx = -1;
+      }
       if (state.engineState === 'listening') { await engine.liveStop(); state.engineState = 'idle'; }
     }
 
@@ -753,8 +981,16 @@
 
     window.addEventListener('hashchange', () => {
       state.secretPayload = parseSecretHash(window.location.hash);
-      if (state.playing) { engine.stopPlayback(); state.playing = false; state.activeSegIdx = -1; }
+      state.secretShareOpen = false;
+      state.secretCopied = false;
+      if (state.playing) {
+        engine.stopPlayback();
+        state.playing = false;
+        state.playElapsedSec = 0;
+        state.activeSegIdx = -1;
+      }
       state.qrModalOpen = false;
+      state.qrShareOpen = false;
       render();
     });
 
@@ -762,6 +998,18 @@
     document.addEventListener('visibilitychange', () => engine.handleVisibilityChange());
     tabListen.addEventListener('click', () => void switchMode('listen'));
     tabSing.addEventListener('click', () => void switchMode('sing'));
+    btnUiUk.addEventListener('click', () => {
+      if (state.uiLang === 'uk') return;
+      state.uiLang = 'uk';
+      saveUiLang('uk');
+      render();
+    });
+    btnUiEn.addEventListener('click', () => {
+      if (state.uiLang === 'en') return;
+      state.uiLang = 'en';
+      saveUiLang('en');
+      render();
+    });
     btnPickScore.addEventListener('click', () => scoreInput.click());
     btnChangeScore.addEventListener('click', () => scoreInput.click());
     btnDemoScore.addEventListener('click', () => void buildLibrary(generateDemoScore(), 'demo'));
@@ -770,12 +1018,13 @@
       const file = scoreInput.files && scoreInput.files[0];
       scoreInput.value = '';
       if (!file) return;
+      const s = t();
       try {
         const json = JSON.parse(await file.text());
-        if (!json || typeof json !== 'object' || !json.t) throw new Error('Файл не схожий на партитуру solovey-score.json.');
+        if (!json || typeof json !== 'object' || !json.t) throw new Error(s.scoreBadFile);
         await buildLibrary(json, 'file', file.name);
       } catch (err) {
-        state.statusMessage = (err && err.message) || 'Не вдалося прочитати файл партитури.';
+        state.statusMessage = (err && err.message) || s.scoreReadErr;
         state.engineState = 'failed';
         render();
       }
@@ -793,10 +1042,11 @@
       render();
 
       const res = await engine.liveStart({
+        uiLang: state.uiLang,
         onChars: (chars) => { state.decodedChars = chars; render(); },
-        onTelemetry: (t) => {
-          if (state.noisy !== t.noisy) {
-            state.noisy = t.noisy;
+        onTelemetry: (tel) => {
+          if (state.noisy !== tel.noisy) {
+            state.noisy = tel.noisy;
             const showNoisy = state.engineState === 'listening' && state.noisy;
             noisyHint.hidden = !showNoisy;
             tickerOpenHint.hidden = showNoisy || state.decodedChars.length === 0;
@@ -804,7 +1054,7 @@
         },
         onMicLost: (hadText) => {
           state.engineState = 'idle';
-          if (!hadText) state.statusMessage = 'Мікрофон вимкнувся. Спробуйте ще раз.';
+          if (!hadText) state.statusMessage = t().listenMicLost;
           render();
         },
       });
@@ -815,7 +1065,7 @@
       }
       if (!res.ok) {
         state.engineState = 'idle';
-        state.statusMessage = res.errorMessage || 'Не вдалося почати слухання. Спробуйте ще раз.';
+        state.statusMessage = res.errorMessage || t().listenMicFail;
         render();
       }
     });
@@ -832,10 +1082,10 @@
       try {
         const items = await engine.decodeAudioFile(file);
         const rawText = items.map((c) => c.sym).join('');
-        if (!rawText || /^\?+$/.test(rawText)) state.statusMessage = 'У цьому записі не вдалося розпізнати спів. Спробуйте інший файл.';
+        if (!rawText || /^\?+$/.test(rawText)) state.statusMessage = t().listenFileNoSong;
         else state.decodedChars = items;
       } catch {
-        state.statusMessage = 'Не вдалося відкрити цей файл. Спробуйте інший запис.';
+        state.statusMessage = t().listenFileOpenErr;
       } finally {
         state.engineState = 'idle';
         render();
@@ -895,21 +1145,10 @@
     btnModalCopy.addEventListener('click', async () => {
       const txt = btnModalCopy.dataset.plain || '';
       if (await copyToClipboard(txt)) {
-        copyBtnContent.innerHTML = ICONS.check;
-        setTimeout(() => { copyBtnContent.innerHTML = ICONS.copy; }, 1800);
+        copyBtnContent.innerHTML = ICONS.check(t().copiedBtn);
+        setTimeout(() => { copyBtnContent.innerHTML = ICONS.copy(t().copyBtn); }, 1800);
       }
     });
-
-    function switchSingLang(nextLang) {
-      if (nextLang === state.singLang) return;
-      if (state.playing) { engine.stopPlayback(); state.playing = false; state.activeSegIdx = -1; }
-      state.singLang = nextLang;
-      state.inputText = '';
-      state.singFeedback = '';
-      render();
-    }
-    btnSingUk.addEventListener('click', () => switchSingLang('uk'));
-    btnSingEn.addEventListener('click', () => switchSingLang('en'));
 
     function syncLiveRain() {
       if (!state.playing) return;
@@ -941,13 +1180,10 @@
     });
 
     function applySanitized(raw) {
-      const { text, rejected } = engine.sanitizeUppercaseText(raw, state.singLang);
+      const { text, rejected } = engine.sanitizeAutoText(raw);
       state.inputText = text.slice(0, MAX_SING_CHARS);
       if (rejected.length > 0) {
-        const sepHint = engine.supportsSep() ? ', ~' : '';
-        state.singFeedback = state.singLang === 'en'
-          ? `Доступні лише латинські літери, пробіл, '${sepHint}`
-          : `Доступні лише українські літери, пробіл, '${sepHint}`;
+        state.singFeedback = t().singRejectedHint(engine.supportsSep());
       } else {
         state.singFeedback = '';
       }
@@ -975,14 +1211,19 @@
       return { ...assembled, y: await mixForestAmbience(assembled.y, engine.getAudioContext(), rain) };
     }
     function emptyTextMsg() {
-      return state.singLang === 'en'
-        ? 'Напишіть хоча б одну англійську літеру.'
-        : 'Напишіть хоча б одну українську літеру.';
+      return t().singEmptyHint;
     }
 
     async function togglePlayAction() {
       if (!engine.isReady()) return;
-      if (state.playing) { engine.stopPlayback(); state.playing = false; state.activeSegIdx = -1; render(); return; }
+      if (state.playing) {
+        engine.stopPlayback();
+        state.playing = false;
+        state.playElapsedSec = 0;
+        state.activeSegIdx = -1;
+        render();
+        return;
+      }
       state.singFeedback = '';
       const text = getActiveSingText();
       const lang = getActiveSingLang();
@@ -999,17 +1240,27 @@
       const liveGain = forest ? rainLevelToGain(rain) : 0;
 
       state.playSegments = state.secretPayload ? [] : assembled.segments;
+      state.playElapsedSec = 0;
       state.playing = true; state.activeSegIdx = 0;
       render();
       await engine.playSignal(
         assembled.y,
         1.0,
         (elapsed) => {
-          if (state.secretPayload) return;
+          state.playElapsedSec = elapsed;
+          if (state.secretPayload) {
+            updateSecretTimelineDom();
+            return;
+          }
           const idx = state.playSegments.findIndex((s) => elapsed >= s.t0 && elapsed < s.t1);
           if (idx >= 0 && idx !== state.activeSegIdx) { state.activeSegIdx = idx; render(); }
         },
-        () => { state.playing = false; state.activeSegIdx = -1; render(); },
+        () => {
+          state.playing = false;
+          state.playElapsedSec = 0;
+          state.activeSegIdx = -1;
+          render();
+        },
         { loop: rainLoop, gain: liveGain }
       );
     }
@@ -1030,9 +1281,27 @@
       if (getActiveForest()) preloadForestAmbience(engine.getAudioContext());
       const assembled = engine.assemble(getActiveSingText(), getActiveSingLang());
       if (!assembled.y.length) { state.singFeedback = emptyTextMsg(); render(); return; }
-      if (state.playing) { engine.stopPlayback(); state.playing = false; state.activeSegIdx = -1; }
+      if (state.playing) {
+        engine.stopPlayback();
+        state.playing = false;
+        state.playElapsedSec = 0;
+        state.activeSegIdx = -1;
+      }
       state.videoEstimatedSec = assembled.y.length / engine.getSampleRate() + 0.35;
       state.videoModalOpen = true;
+      render();
+    }
+
+    async function exitSecretMode(nextMode) {
+      await stopAllActivity();
+      if (window.location.hash) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      state.secretPayload = null;
+      state.secretShareOpen = false;
+      state.secretCopied = false;
+      state.mode = nextMode;
+      state.singFeedback = '';
       render();
     }
 
@@ -1042,53 +1311,128 @@
     btnSecretAudio.addEventListener('click', () => void downloadWavAction());
     btnOpenVideo.addEventListener('click', openVideoModalAction);
     btnSecretVideo.addEventListener('click', openVideoModalAction);
+    btnSecretOpenReader.addEventListener('click', () => void exitSecretMode('listen'));
+    btnSecretCreateOwn.addEventListener('click', () => void exitSecretMode('sing'));
 
-    btnExitSecret.addEventListener('click', async () => {
-      await stopAllActivity();
-      if (window.location.hash) {
-        history.replaceState(null, '', window.location.pathname + window.location.search);
+    btnSecretShare.addEventListener('click', async () => {
+      const url = window.location.href;
+      if (!url) return;
+      if (state.secretShareOpen) {
+        state.secretShareOpen = false;
+        render();
+        return;
       }
-      state.secretPayload = null;
-      state.singFeedback = '';
+      const s = t();
+      if (isMobileUa() && typeof navigator.share === 'function') {
+        const startedAt = performance.now();
+        try {
+          await navigator.share({
+            title: s.secretShareTitle,
+            text: s.secretShareText,
+            url,
+          });
+          return;
+        } catch (err) {
+          const elapsed = performance.now() - startedAt;
+          if (err && err.name === 'AbortError' && elapsed >= 350) return;
+        }
+      }
+      state.secretShareOpen = true;
       render();
+    });
+
+    btnCopySecretLink.addEventListener('click', async () => {
+      if (await copyToClipboard(window.location.href)) {
+        state.secretCopied = true;
+        render();
+        setTimeout(() => { state.secretCopied = false; render(); }, 1800);
+      }
     });
 
     btnOpenQr.addEventListener('click', () => {
       if (!engine.isReady() || state.exportingVideo) return;
       state.singFeedback = '';
-      const assembled = engine.assemble(state.inputText, state.singLang);
+      const resolvedLang = resolveSingLang(state.inputText);
+      const assembled = engine.assemble(state.inputText, resolvedLang);
       if (!assembled.y.length) { state.singFeedback = emptyTextMsg(); render(); return; }
       const url = buildSecretUrl({
         text: state.inputText,
-        lang: state.singLang,
+        lang: resolvedLang,
         forest: state.forestEnabled,
         rainLevel: state.rainLevel,
       });
       if (!url) { state.singFeedback = emptyTextMsg(); render(); return; }
       state.qrUrl = url;
+      state.qrShareOpen = false;
+      state.qrCopied = false;
       try {
         state.qrMatrix = encodeQrMatrix(url);
         state.qrError = '';
       } catch (err) {
         state.qrMatrix = null;
-        state.qrError = (err && err.message) || 'Не вдалося згенерувати QR-код.';
+        state.qrError = (err && err.message) || t().qrGenerateErr;
       }
       state.qrModalOpen = true;
       render();
     });
 
-    btnCloseQr.addEventListener('click', () => { state.qrModalOpen = false; render(); });
-    qrModal.addEventListener('click', (e) => { if (e.target === qrModal) { state.qrModalOpen = false; render(); } });
+    function closeQrModal() {
+      state.qrModalOpen = false;
+      state.qrShareOpen = false;
+      state.qrCopied = false;
+      render();
+    }
+    btnCloseQr.addEventListener('click', closeQrModal);
+    qrModal.addEventListener('click', (e) => { if (e.target === qrModal) closeQrModal(); });
     btnSaveQr.addEventListener('click', async () => {
       if (!state.qrMatrix) return;
       const blob = await renderQrPngBlob(state.qrMatrix, 768);
       const rnd = Math.floor(1000 + Math.random() * 9000);
       downloadBlob(blob, `solovey_qr_${rnd}.png`);
     });
+    btnShareQr.addEventListener('click', async () => {
+      if (!state.qrUrl) return;
+      if (state.qrShareOpen) {
+        state.qrShareOpen = false;
+        renderQrModal();
+        return;
+      }
+      const s = t();
+      if (isMobileUa() && typeof navigator.share === 'function') {
+        const startedAt = performance.now();
+        try {
+          if (state.qrMatrix && typeof navigator.canShare === 'function') {
+            const blob = await renderQrPngBlob(state.qrMatrix, 768);
+            const file = new File([blob], 'solovey_qr.png', { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                files: [file],
+                title: s.secretShareTitle,
+                text: `${s.secretShareText} ${state.qrUrl}`,
+                url: state.qrUrl,
+              });
+              return;
+            }
+          }
+          await navigator.share({
+            title: s.secretShareTitle,
+            text: s.secretShareText,
+            url: state.qrUrl,
+          });
+          return;
+        } catch (err) {
+          const elapsed = performance.now() - startedAt;
+          if (err && err.name === 'AbortError' && elapsed >= 350) return;
+        }
+      }
+      state.qrShareOpen = true;
+      renderQrModal();
+    });
     btnCopyQrLink.addEventListener('click', async () => {
       if (await copyToClipboard(state.qrUrl)) {
-        btnCopyQrLink.innerHTML = ICONS.check;
-        setTimeout(() => { btnCopyQrLink.innerHTML = ICONS.copyLink; }, 1800);
+        state.qrCopied = true;
+        renderQrModal();
+        setTimeout(() => { state.qrCopied = false; renderQrModal(); }, 1800);
       }
     });
 
@@ -1097,7 +1441,10 @@
     qualityBtns.forEach((b) => b.addEventListener('click', () => { state.videoQuality = b.dataset.quality; renderVideoModal(); }));
 
     function closeOrCancelVideo() {
-      if (state.exportingVideo && state.videoAbort) state.videoAbort.abort();
+      if (state.exportingVideo && state.videoAbort) {
+        state.userCanceledVideo = true;
+        state.videoAbort.abort();
+      }
       clearReadyVideo();
       state.videoModalOpen = false;
       render();
@@ -1107,7 +1454,7 @@
     videoModal.addEventListener('click', (e) => { if (e.target === videoModal) closeOrCancelVideo(); });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (state.qrModalOpen) { state.qrModalOpen = false; render(); }
+        if (state.qrModalOpen) closeQrModal();
         else if (state.videoModalOpen) closeOrCancelVideo();
         else if (state.modalOpen) { state.modalOpen = false; render(); }
       }
@@ -1123,14 +1470,16 @@
       state.videoShareNote = '';
       renderVideoModal();
       const shareMime = rv.ext === 'mp4' ? 'video/mp4' : 'video/webm';
+      const startedAt = performance.now();
       try {
         const file = new File([rv.blob], rv.filename, { type: shareMime });
-        await navigator.share({ files: [file], title: 'Соловейко' });
+        await navigator.share({ files: [file], title: t().appTitle });
       } catch (err) {
-        if (!err || err.name !== 'AbortError') {
-          state.videoShareNote = 'Не вдалося відкрити меню надсилання. Можна завантажити файл.';
-          renderVideoModal();
-        }
+        const elapsed = performance.now() - startedAt;
+        if (err && err.name === 'AbortError' && elapsed >= 350) return;
+        state.videoShareNote = t().videoShareFail;
+        downloadBlob(rv.blob, rv.filename);
+        renderVideoModal();
       }
     });
 
@@ -1144,6 +1493,7 @@
         render(); return;
       }
       const ac = new AbortController();
+      state.userCanceledVideo = false;
       state.videoAbort = ac;
       state.exportingVideo = true;
       state.videoFrac = 0; state.videoElapsedSec = 0;
@@ -1156,6 +1506,7 @@
           signal: assembled.y,
           orientation: state.videoOrientation,
           quality: state.videoQuality,
+          uiLang: state.uiLang,
           onProgress: (f, el, tot) => {
             state.videoFrac = f; state.videoElapsedSec = el; state.videoTotalSec = tot;
             renderVideoModal();
@@ -1166,8 +1517,14 @@
         const shareMime = result.ext === 'mp4' ? 'video/mp4' : 'video/webm';
         let canShare = false;
         try {
-          const probeFile = new File([result.blob], filename, { type: shareMime });
-          canShare = typeof navigator.share === 'function' && (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [probeFile] }));
+          if (
+            isMobileUa() &&
+            typeof navigator.share === 'function' &&
+            typeof navigator.canShare === 'function'
+          ) {
+            const probeFile = new File([result.blob], filename, { type: shareMime });
+            canShare = navigator.canShare({ files: [probeFile] });
+          }
         } catch {
           canShare = false;
         }
@@ -1180,13 +1537,14 @@
         };
       } catch (err) {
         if (err && err.name === 'AbortError') {
-          if (err.message && err.message.includes('вкладку')) state.singFeedback = err.message;
+          if (!state.userCanceledVideo && err.message) state.singFeedback = err.message;
         } else {
-          state.singFeedback = (err && err.message) || 'Не вдалося зберегти відео.';
+          state.singFeedback = (err && err.message) || t().videoSaveFail;
         }
         state.videoModalOpen = false;
       } finally {
         state.videoAbort = null;
+        state.userCanceledVideo = false;
         state.exportingVideo = false;
         state.videoFrac = 0; state.videoElapsedSec = 0;
         render();

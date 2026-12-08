@@ -55,9 +55,10 @@
     );
   }
 
-  async function exportNightingaleVideo({ ctx, signal, orientation, quality, onProgress, abortSignal }) {
+  async function exportNightingaleVideo({ ctx, signal, orientation, quality, uiLang = 'uk', onProgress, abortSignal }) {
+    const isEn = uiLang === 'en';
     const format = pickSupportedMime();
-    if (!format) throw new Error('Цей браузер не підтримує запис відео.');
+    if (!format) throw new Error(isEn ? 'This browser does not support video recording.' : 'Цей браузер не підтримує запис відео.');
     await ctx.resume();
 
     let wakeLock = null;
@@ -75,7 +76,7 @@
     const g = canvas.getContext('2d');
     if (!g) {
       if (wakeLock) wakeLock.release().catch(() => {});
-      throw new Error('Не вдалося підготувати відео.');
+      throw new Error(isEn ? 'Failed to prepare video canvas.' : 'Не вдалося підготувати відео.');
     }
 
     const bgCanvas = document.createElement('canvas');
@@ -92,6 +93,9 @@
     }));
     const noteItems = ART.NOTES_DEF.map((n, idx) => ({ path: new Path2D(n.d), idx }));
 
+    const captionText = isEn ? 'Encrypted birdsong message' : 'Зашифроване звукове послання';
+    const brandText = isEn ? 'SOLOVEYKO' : 'СОЛОВЕЙКО';
+
     let artScale, artTopPx, artLeftPx = 0, barX, barY, barW, barH;
     if (orientation === 'portrait') {
       artScale = W / ART.ART_WIDTH;
@@ -105,10 +109,10 @@
       bg.textAlign = 'center'; bg.textBaseline = 'middle';
       bg.fillStyle = 'rgba(255, 255, 255, 0.78)';
       bg.font = `500 ${Math.round(W * 0.032)}px Manrope, system-ui, sans-serif`;
-      bg.fillText('Зашифроване звукове послання', W / 2, Math.round(H * 0.74));
+      bg.fillText(captionText, W / 2, Math.round(H * 0.74));
       bg.fillStyle = 'rgba(255, 255, 255, 0.4)';
       bg.font = `600 ${Math.round(W * 0.025)}px Manrope, system-ui, sans-serif`;
-      bg.fillText('СОЛОВЕЙКО', W / 2, Math.round(H * 0.91));
+      bg.fillText(brandText, W / 2, Math.round(H * 0.91));
     } else {
       const leftW = Math.round(W * 0.62);
       artScale = leftW / ART.ART_WIDTH;
@@ -124,10 +128,10 @@
       bg.textAlign = 'center'; bg.textBaseline = 'middle';
       bg.fillStyle = 'rgba(255, 255, 255, 0.82)';
       bg.font = `500 ${Math.round(H * 0.032)}px Manrope, system-ui, sans-serif`;
-      bg.fillText('Зашифроване звукове послання', panelCenterX, Math.round(H * 0.45));
+      bg.fillText(captionText, panelCenterX, Math.round(H * 0.45));
       bg.fillStyle = 'rgba(255, 255, 255, 0.4)';
       bg.font = `600 ${Math.round(H * 0.024)}px Manrope, system-ui, sans-serif`;
-      bg.fillText('СОЛОВЕЙКО', panelCenterX, Math.round(H * 0.68));
+      bg.fillText(brandText, panelCenterX, Math.round(H * 0.68));
     }
 
     bg.save();
@@ -229,9 +233,15 @@
         }
         reject(new DOMException(reason, 'AbortError'));
       };
-      const onAbort = () => abortWith('Запис скасовано');
+      const onAbort = () => abortWith(isEn ? 'Recording canceled' : 'Запис скасовано');
       const onVisChange = () => {
-        if (document.hidden) abortWith('Запис зупинено через перехід на іншу вкладку.');
+        if (document.hidden) {
+          abortWith(
+            isEn
+              ? 'Recording stopped because another tab was opened.'
+              : 'Запис зупинено через перехід на іншу вкладку.'
+          );
+        }
       };
 
       if (abortSignal && abortSignal.aborted) { onAbort(); return; }
@@ -241,7 +251,7 @@
       recorder.onerror = () => {
         if (finished) return;
         finished = true; cleanup();
-        reject(new Error('Помилка запису відео.'));
+        reject(new Error(isEn ? 'Video recording error.' : 'Помилка запису відео.'));
       };
       recorder.onstop = () => {
         if (abortSignal && abortSignal.aborted) return;

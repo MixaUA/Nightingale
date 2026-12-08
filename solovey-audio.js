@@ -2,7 +2,7 @@
   'use strict';
 
   const S = (window.Solovey = window.Solovey || {});
-  const { MAP, SEP, EN_TO_UK, RAIN_B64, MAX_RAIN_LEVEL, DEFAULT_RAIN_LEVEL, sy, ub64, yieldUi } = S;
+  const { MAP, SEP, EN_TO_UK, IS_EN_LETTER, IS_UK_LETTER, detectTextScript, RAIN_B64, MAX_RAIN_LEVEL, DEFAULT_RAIN_LEVEL, sy, ub64, yieldUi } = S;
 
   const M = 24;
   const NFFT = 1024;
@@ -132,28 +132,15 @@
     let mm = -Infinity;
     for (let i = a * M; i < (z + 1) * M; i++) if (mel[i] > mm) mm = mel[i];
 
-    const activeThr = mx - 20;
-    const floor = Math.max(mm - FLOOR_DB, noise - 8);
+    const floor = mm - FLOOR_DB;
     const out = new Float32Array(n * M);
     const mean = new Float32Array(M);
-    let activeCount = 0;
 
     for (let f = 0; f < n; f++) {
-      const isActive = tot[a + f] >= activeThr;
-      if (isActive) activeCount++;
       for (let m = 0; m < M; m++) {
         const v = Math.max(mel[(a + f) * M + m], floor);
         out[f * M + m] = v;
-        if (isActive) mean[m] += v;
-      }
-    }
-
-    if (activeCount >= 2) {
-      for (let m = 0; m < M; m++) mean[m] /= activeCount;
-    } else {
-      mean.fill(0);
-      for (let f = 0; f < n; f++) {
-        for (let m = 0; m < M; m++) mean[m] += out[f * M + m] / n;
+        mean[m] += v / n;
       }
     }
 
@@ -341,24 +328,19 @@
   }
 
   function masterOutputKnee(rawKnee, sr) {
-    const CEIL = 0.8;
-    const TARGET_RMS_DB = -11.2;
-    const MAX_GAIN_DB = 18;
+    const CEIL = 0.85;
+    const TARGET_RMS_DB = -13.5;
+    const MAX_GAIN_DB = 10;
     const v1 = lvl(rawKnee, sr);
-    let g1 = Math.min(Math.pow(10, (TARGET_RMS_DB - v1.r50) / 20), Math.pow(10, MAX_GAIN_DB / 20));
-    if (!(g1 > 0 && isFinite(g1))) g1 = 1;
+    const g1 = Math.min(
+      Math.pow(10, (TARGET_RMS_DB - v1.r50) / 20),
+      CEIL / (v1.pk + 1e-9),
+      Math.pow(10, MAX_GAIN_DB / 20)
+    );
+    const safeGain = g1 > 0 && isFinite(g1) ? g1 : 1;
     const scaled = new Float32Array(rawKnee.length);
-    for (let i = 0; i < rawKnee.length; i++) scaled[i] = rawKnee[i] * g1;
-    let mastered = applyLookAheadLimiter(scaled, sr, CEIL);
-    const v2 = lvl(mastered, sr);
-    if (v2.r50 < TARGET_RMS_DB - 0.8 && isFinite(v2.r50)) {
-      const g2 = Math.min(Math.pow(10, (TARGET_RMS_DB - v2.r50) / 20), Math.pow(10, 4 / 20));
-      if (g2 > 1.02 && isFinite(g2)) {
-        for (let i = 0; i < mastered.length; i++) mastered[i] *= g2;
-        mastered = applyLookAheadLimiter(mastered, sr, CEIL);
-      }
-    }
-    return mastered;
+    for (let i = 0; i < rawKnee.length; i++) scaled[i] = rawKnee[i] * safeGain;
+    return scaled;
   }
 
   // ===== Real Woodland Rain Ambience =====
@@ -523,7 +505,7 @@
       const t = (i - pre) / Math.max(1, len - pre);
       lp += Math.max(0.06, 0.35 * (1 - 0.82 * t)) * (n - lp);
       const onset = i - pre < fadeIn ? Math.sin((Math.PI * 0.5 * (i - pre)) / fadeIn) : 1;
-      ir[i] = lp * onset * Math.exp(-5.8 * t);
+      ir[i] = lp * onset * (1 - t) * Math.exp(-5.8 * t);
     }
     return ir;
   }
@@ -547,20 +529,12 @@
     const subClean = oc.createBiquadFilter();
     subClean.type = 'highpass'; subClean.frequency.value = 180; subClean.Q.value = 0.7;
 
-    const deHarsh = oc.createBiquadFilter();
-    deHarsh.type = 'peaking'; deHarsh.frequency.value = 3400; deHarsh.Q.value = 1.1; deHarsh.gain.value = -2.8;
-
-    const silkShelf = oc.createBiquadFilter();
-    silkShelf.type = 'highshelf'; silkShelf.frequency.value = 6000; silkShelf.gain.value = -2.5;
-
     s.connect(mixBus);
     s.connect(cv);
     cv.connect(w);
     w.connect(mixBus);
     mixBus.connect(subClean);
-    subClean.connect(deHarsh);
-    deHarsh.connect(silkShelf);
-    silkShelf.connect(oc.destination);
+    subClean.connect(oc.destination);
 
     s.start();
     return new Float32Array((await oc.startRendering()).getChannelData(0));
@@ -759,12 +733,142 @@ registerProcessor('cap',Cap);`;
       return { text: out, rejected: Array.from(rejected) };
     }
 
-    assemble(rawText, lang = 'uk') {
+    sanitizeAutoText(raw) {
+      const pre = raw
+        .replace(/[ʼ’‘`´]/g, "'")
+        .replace(/[∼～˜]/g, SEP)
+        .replace(/[\r\n\t]+/g, ' ')
+        .replace(/ {2,}/g, ' ');
+      let out = '';
+      const rejected = new Set();
+      for (const ch of pre) {
+        const low = ch.toLowerCase();
+        if (IS_EN_LETTER.test(low)) {
+          const mapped = EN_TO_UK[low];
+          const ok = !!mapped && (this.lib ? !!this.lib[mapped] : mapped in MAP);
+          if (ok) out += ch.toLocaleUpperCase('en');
+          else rejected.add(ch);
+        } else if (low === SEP) {
+          const ok = this.lib ? !!this.lib[SEP] : false;
+          if (ok) out += SEP;
+          else rejected.add(ch);
+        } else if (low === ' ' || low === "'" || IS_UK_LETTER(low)) {
+          const ok = this.lib ? !!this.lib[low] : low in MAP;
+          if (ok) out += ch.toLocaleUpperCase('uk');
+          else rejected.add(ch);
+        } else {
+          rejected.add(ch);
+        }
+      }
+      return { text: out, rejected: Array.from(rejected) };
+    }
+
+    assemble(rawText, lang = 'auto') {
       if (!this.lib) throw new Error('Партитуру ще не завантажено');
-      const { valid, display, skipped } = this.normalizeInput(rawText, lang);
+
+      const effectiveLang =
+        lang === 'auto'
+          ? (() => {
+              const s = detectTextScript(rawText);
+              return s === 'en' ? 'en' : s === 'mixed' ? 'auto' : 'uk';
+            })()
+          : lang;
+
+      let valid = [];
+      let display = [];
+      let skipped = [];
+
+      if (effectiveLang === 'auto' && this.lib[SEP]) {
+        const clean = rawText
+          .toLowerCase()
+          .replace(/[ʼ’‘`´]/g, "'")
+          .replace(/[∼～˜]/g, SEP)
+          .replace(/\s+/g, ' ');
+        const skipSet = new Set();
+        const runs = [];
+
+        let firstLetterLang = 'uk';
+        for (const ch of clean) {
+          if (IS_EN_LETTER.test(ch)) { firstLetterLang = 'en'; break; }
+          if (IS_UK_LETTER(ch)) { firstLetterLang = 'uk'; break; }
+        }
+        let curRun = { lang: firstLetterLang, items: [] };
+        const flushRun = (trimTrailingSpaces) => {
+          if (trimTrailingSpaces) {
+            while (curRun.items.length > 0 && curRun.items[curRun.items.length - 1].disp === ' ') {
+              curRun.items.pop();
+            }
+          }
+          if (curRun.items.length > 0) runs.push(curRun);
+        };
+
+        for (const ch of clean) {
+          if (ch === SEP) {
+            flushRun(true);
+            curRun = { lang: curRun.lang, items: [] };
+            continue;
+          }
+          if (IS_EN_LETTER.test(ch)) {
+            const mapped = EN_TO_UK[ch];
+            if (mapped && this.lib[mapped]) {
+              if (curRun.lang !== 'en') {
+                flushRun(true);
+                curRun = { lang: 'en', items: [] };
+              }
+              curRun.items.push({ sym: mapped, disp: ch });
+            } else {
+              skipSet.add(ch);
+            }
+          } else if (IS_UK_LETTER(ch)) {
+            if (this.lib[ch]) {
+              if (curRun.lang !== 'uk') {
+                flushRun(true);
+                curRun = { lang: 'uk', items: [] };
+              }
+              curRun.items.push({ sym: ch, disp: ch });
+            } else {
+              skipSet.add(ch);
+            }
+          } else if (ch === ' ' || ch === "'") {
+            if (ch === ' ' && curRun.items.length === 0) continue;
+            if (this.lib[ch]) curRun.items.push({ sym: ch, disp: ch });
+            else skipSet.add(ch);
+          } else {
+            skipSet.add(ch);
+          }
+        }
+        flushRun(true);
+        skipped = Array.from(skipSet);
+
+        if (runs.length > 0) {
+          for (let r = 0; r < runs.length; r++) {
+            const run = runs[r];
+            if (r === 0) {
+              if (run.lang === 'en') { valid.push(SEP); display.push(SEP); }
+            } else {
+              valid.push(SEP); display.push(SEP);
+              if (run.lang === 'en') { valid.push(SEP); display.push(SEP); }
+            }
+            for (const it of run.items) { valid.push(it.sym); display.push(it.disp); }
+          }
+          if (valid.length > 0 && valid[valid.length - 1] !== SEP) {
+            valid.push(SEP);
+            display.push(SEP);
+          }
+        }
+      } else {
+        const singleLang = effectiveLang === 'en' ? 'en' : 'uk';
+        const norm = this.normalizeInput(rawText, singleLang);
+        valid = norm.valid;
+        display = norm.display;
+        skipped = norm.skipped;
+        if (valid.length) {
+          if (singleLang === 'en' && this.lib[SEP] && valid[0] !== SEP) { valid.unshift(SEP); display.unshift(SEP); }
+          if (this.lib[SEP] && valid[valid.length - 1] !== SEP) { valid.push(SEP); display.push(SEP); }
+        }
+      }
+
       if (!valid.length) return { y: new Float32Array(0), segments: [], encodedText: '', skipped };
-      if (lang === 'en' && this.lib[SEP] && valid[0] !== SEP) { valid.unshift(SEP); display.unshift(SEP); }
-      if (this.lib[SEP] && valid[valid.length - 1] !== SEP) { valid.push(SEP); display.push(SEP); }
 
       let totalLen = 0;
       for (const c of valid) totalLen += this.lib[c].y.length;
@@ -1257,8 +1361,8 @@ registerProcessor('cap',Cap);`;
     async liveRescue(L, k) {
       if (k.s - L.eBase < 0) return false;
       const RESCUE_SPLIT = 250, RESCUE_RATIO = 1.6, RESCUE_MIN_RATIO = 1.25, RESCUE_DIST = 16;
-      const RESCUE_MAX_BURSTS = 7, RESCUE_MAX_CALLS = 40, RESCUE_BUDGET_MS = 2500;
-      const RESCUE_LEVELS = [0, 8, 16];
+      const RESCUE_MAX_BURSTS = 18, RESCUE_MAX_CALLS = 140, RESCUE_BUDGET_MS = 4500;
+      const RESCUE_LEVELS = [0, 6, 12, 18];
       const ev = L.E.slice(k.s - L.eBase, k.e - L.eBase + 1);
       const thr0 = L.thr;
       const sp = Math.round(RESCUE_SPLIT / 1000 / HOP);
@@ -1274,9 +1378,11 @@ registerProcessor('cap',Cap);`;
       const memo = new Map();
       const tStart = performance.now();
 
-      const bursts = (up) => {
+      const burstsRange = (fromS, toE, up) => {
         let bs = [], cur = null;
-        for (let q = 0; q < ev.length; q++) {
+        const q0 = Math.max(0, fromS - k.s);
+        const q1 = Math.min(ev.length - 1, toE - k.s);
+        for (let q = q0; q <= q1; q++) {
           if (ev[q] >= thr0 + up) {
             const i = k.s + q;
             if (cur && i - cur.e <= sp) cur.e = i;
@@ -1305,39 +1411,51 @@ registerProcessor('cap',Cap);`;
 
       const okT = (t) => {
         if (!t || t.why || !t.r || !t.dr || t.dr < 0.7) return false;
-        return t.r.ratio >= RESCUE_RATIO || (t.r.ratio >= RESCUE_MIN_RATIO && t.r.dist <= RESCUE_DIST);
+        return (
+          t.r.ratio >= RESCUE_RATIO ||
+          (t.r.ratio >= RESCUE_MIN_RATIO && t.r.dist <= RESCUE_DIST) ||
+          (t.r.ratio >= REJECT_RATIO && t.r.dist <= ACCEPT_DIST_MAX)
+        );
       };
 
-      for (const up of RESCUE_LEVELS) {
-        const bs = bursts(up);
+      const found = [];
+
+      const go = async (arr, upIdx, skipFullRoot) => {
+        if (!arr.length) return false;
+        const cands = [];
+        for (let i = 0; i < arr.length; i++) {
+          for (let j = i; j < arr.length; j++) {
+            if (skipFullRoot && i === 0 && j === arr.length - 1) continue;
+            const w = (arr[j].e - arr[i].s + 1) * HOP + WIN + 2 * PAD;
+            if (w < 0.75 * minT || w > DUR_MAX * maxT) continue;
+            const t = await evalG(arr[i].s, arr[j].e, false);
+            if (t && okT(t)) cands.push({ i, j, t });
+          }
+        }
+        cands.sort((a, b) => ((b.t.r && b.t.r.ratio) || 0) - ((a.t.r && a.t.r.ratio) || 0));
+        for (const c of cands.slice(0, 3)) {
+          const f = await evalG(arr[c.i].s, arr[c.j].e, true);
+          if (f && okT(f)) {
+            found.push({ s: arr[c.i].s, t: f });
+            await go(arr.slice(0, c.i), upIdx, false);
+            await go(arr.slice(c.j + 1), upIdx, false);
+            return true;
+          }
+        }
+        if (upIdx + 1 < RESCUE_LEVELS.length) {
+          const sub = burstsRange(arr[0].s, arr[arr.length - 1].e, RESCUE_LEVELS[upIdx + 1]);
+          if (sub.length >= 1) {
+            return await go(sub, upIdx + 1, false);
+          }
+        }
+        return false;
+      };
+
+      for (let upIdx = 0; upIdx < RESCUE_LEVELS.length; upIdx++) {
+        const up = RESCUE_LEVELS[upIdx];
+        const bs = burstsRange(k.s, k.e, up);
         if (bs.length < 1 || (up === 0 && bs.length < 2)) continue;
-        const found = [];
-
-        const go = async (arr) => {
-          if (!arr.length) return;
-          const cands = [];
-          for (let i = 0; i < arr.length; i++) {
-            for (let j = i; j < arr.length; j++) {
-              if (up === 0 && i === 0 && j === arr.length - 1 && arr === bs) continue;
-              const w = (arr[j].e - arr[i].s + 1) * HOP + WIN + 2 * PAD;
-              if (w < 0.75 * minT || w > DUR_MAX * maxT) continue;
-              const t = await evalG(arr[i].s, arr[j].e, false);
-              if (t && okT(t)) cands.push({ i, j, t });
-            }
-          }
-          cands.sort((a, b) => ((b.t.r && b.t.r.ratio) || 0) - ((a.t.r && a.t.r.ratio) || 0));
-          for (const c of cands.slice(0, 3)) {
-            const f = await evalG(arr[c.i].s, arr[c.j].e, true);
-            if (f && okT(f)) {
-              found.push({ s: arr[c.i].s, t: f });
-              await go(arr.slice(0, c.i));
-              await go(arr.slice(c.j + 1));
-              return;
-            }
-          }
-        };
-
-        await go(bs);
+        await go(bs, upIdx, up === 0);
         if (found.length) {
           found.sort((a, b) => a.s - b.s);
           for (const f of found) {
@@ -1366,12 +1484,13 @@ registerProcessor('cap',Cap);`;
         this.liveAccept(L, { r: t.r, a0: t.a0, b0: t.b0 });
         return;
       }
-      if (this.liveBusyN > 3) return;
+      if (this.liveBusyN > 8) return;
       await this.liveRescue(L, k);
     }
 
     async liveStart(callbacks) {
-      if (!this.lib) return { ok: false, errorMessage: 'Партитуру ще не завантажено.' };
+      const isEn = callbacks.uiLang === 'en';
+      if (!this.lib) return { ok: false, errorMessage: isEn ? 'Score is not loaded yet.' : 'Партитуру ще не завантажено.' };
       if (this.liveStream || this.liveBusy) return { ok: false };
 
       this.liveBusy = true;
@@ -1381,7 +1500,12 @@ registerProcessor('cap',Cap);`;
 
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          return { ok: false, errorMessage: "Браузер не дає доступу до мікрофона на цій сторінці. Потрібне захищене з'єднання (HTTPS)." };
+          return {
+            ok: false,
+            errorMessage: isEn
+              ? 'The browser blocks microphone access on this page. A secure connection (HTTPS) is required.'
+              : "Браузер не дає доступу до мікрофона на цій сторінці. Потрібне захищене з'єднання (HTTPS).",
+          };
         }
         const ctx = this.getAudioContext();
         await ctx.resume();
@@ -1391,7 +1515,7 @@ registerProcessor('cap',Cap);`;
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
           });
         } catch (e) {
-          return { ok: false, errorMessage: this.micErrorMessage(e && e.name) };
+          return { ok: false, errorMessage: this.micErrorMessage(e && e.name, callbacks.uiLang) };
         }
 
         this.liveReset();
@@ -1466,16 +1590,33 @@ registerProcessor('cap',Cap);`;
       return L ? [...L.chars] : [];
     }
 
-    micErrorMessage(name) {
+    micErrorMessage(name, uiLang = 'uk') {
+      const isEn = uiLang === 'en';
       let embedded = false;
       try { embedded = window.self !== window.top; } catch { embedded = true; }
       if (embedded && (name === 'NotAllowedError' || name === 'SecurityError')) {
-        return 'Сторінка відкрита всередині іншої сторінки без доступу до мікрофона. Відкрийте її окремо.';
+        return isEn
+          ? 'This page is embedded without microphone permission. Open it in a separate tab.'
+          : 'Сторінка відкрита всередині іншої сторінки без доступу до мікрофона. Відкрийте її окремо.';
       }
-      if (name === 'NotAllowedError' || name === 'SecurityError') return 'Немає доступу до мікрофона. Дозвольте його в налаштуваннях браузера й спробуйте ще раз.';
-      if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Мікрофон не знайдено. Підключіть його й спробуйте ще раз.';
-      if (name === 'NotReadableError' || name === 'AbortError') return 'Мікрофон зараз зайнятий іншою програмою.';
-      return 'Не вдалося увімкнути мікрофон. Спробуйте ще раз.';
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        return isEn
+          ? 'Microphone access denied. Allow it in browser settings and try again.'
+          : 'Немає доступу до мікрофона. Дозвольте його в налаштуваннях браузера й спробуйте ще раз.';
+      }
+      if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        return isEn
+          ? 'Microphone not found. Connect one and try again.'
+          : 'Мікрофон не знайдено. Підключіть його й спробуйте ще раз.';
+      }
+      if (name === 'NotReadableError' || name === 'AbortError') {
+        return isEn
+          ? 'Microphone is currently busy in another app.'
+          : 'Мікрофон зараз зайнятий іншою програмою.';
+      }
+      return isEn
+        ? 'Could not enable microphone. Please try again.'
+        : 'Не вдалося увімкнути мікрофон. Спробуйте ще раз.';
     }
 
     async acquireWakeLock() {

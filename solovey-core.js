@@ -25,6 +25,279 @@
   };
   const UK_TO_EN = Object.fromEntries(Object.entries(EN_TO_UK).map(([en, uk]) => [uk, en]));
 
+  const IS_EN_LETTER = /^[a-z]$/;
+  const IS_UK_LETTER = (ch) => ch !== ' ' && ch !== "'" && Object.prototype.hasOwnProperty.call(MAP, ch);
+
+  function detectTextScript(raw) {
+    let hasUk = false;
+    let hasEn = false;
+    for (const ch of raw.toLowerCase()) {
+      if (IS_EN_LETTER.test(ch)) hasEn = true;
+      else if (IS_UK_LETTER(ch)) hasUk = true;
+      if (hasUk && hasEn) return 'mixed';
+    }
+    if (hasUk) return 'uk';
+    if (hasEn) return 'en';
+    return 'none';
+  }
+
+  function resolveSingLang(raw) {
+    const s = detectTextScript(raw);
+    if (s === 'en') return 'en';
+    if (s === 'mixed') return 'auto';
+    return 'uk';
+  }
+
+  const UI_LANG_STORAGE_KEY = 'solovey-ui-lang';
+  function loadSavedUiLang() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(UI_LANG_STORAGE_KEY);
+        if (saved === 'en' || saved === 'uk') return saved;
+      }
+    } catch { /* ignore */ }
+    return 'uk';
+  }
+  function saveUiLang(lang) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(UI_LANG_STORAGE_KEY, lang);
+      }
+    } catch { /* ignore */ }
+  }
+
+  const I18N = {
+    uk: {
+      appTitle: 'Соловейко',
+      heroAriaLabel: 'Соловей співає на пагорбі на тлі сонця',
+      modeNavLabel: 'Режим роботи',
+      uiLangLabel: 'Мова інтерфейсу',
+      tabListen: 'Слухати',
+      tabSing: 'Заспівати',
+      loadMessages: [
+        [15, 'Вистежуємо пташку, чекайте'],
+        [30, 'Ловимо перші трелі, чекайте'],
+        [50, 'Знову ці цвіркуни, чекайте'],
+        [70, 'Фільтруємо спів, чекайте'],
+        [88, 'Соловей, це ти? Чекайте'],
+        [101, 'Перевіряємо ще раз, чекайте'],
+      ],
+      loadingAria: (pct) => `Завантаження: ${pct}%`,
+      needsScoreDescBefore: 'Щоб пташка заговорила та чула голос, оберіть файл партитури',
+      needsScoreDescAfter: 'або спробуйте вбудований демо-голос.',
+      pickScoreBtn: 'Обрати solovey-score.json',
+      demoScoreBtn: 'Спробувати демо-голос',
+      scoreBadFile: 'Файл не схожий на партитуру solovey-score.json.',
+      scoreReadErr: 'Не вдалося прочитати файл партитури.',
+      scoreBuildErr: 'Не вдалося підготувати розпізнавання. Спробуйте іншу партитуру.',
+      scoreFooterDemo: 'Демо-голос · завантажити solovey-score.json',
+      scoreFooterChange: 'Змінити партитуру',
+      secretTitle: 'Вам надіслали послання',
+      secretSubtitle: 'Натисніть відтворення — почуєте таємний текст у живому співі соловейка.',
+      secretPlayStopAria: (playing) => (playing ? 'Зупинити спів' : 'Прослухати послання'),
+      secretTimelineAria: 'Таймлайн відтворення послання',
+      secretHowTitle: 'Як розшифрувати це послання?',
+      secretHowDesc: 'Для читання наживо потрібні 2 пристрої: цей грає спів, а інший слухає через читач. Або збережіть аудіо чи відео й розпізнайте файл у «Слухати».',
+      secretOpenReaderBtn: 'Відкрити читач («Слухати»)',
+      secretCreateOwnBtn: 'Або створити своє послання',
+      secretShareBtn: 'Поділитися посланням',
+      secretShareTitle: 'Соловʼїне послання',
+      secretShareText: 'Прослухай і розшифруй моє таємне послання у «Соловейку»:',
+      shareViaLabel: 'Надіслати у соцмережу:',
+      listenPlaceholder: 'Натисніть на мікрофон і піднесіть до джерела співу',
+      listenDecoding: 'Читаю спів соловейка…',
+      listenListening: 'Слухаю соловейка…',
+      listenNoisyHint: 'Шумно — піднесіть пристрій ближче до звуку',
+      listenOpenHint: 'Торкніться тексту, щоб відкрити й скопіювати',
+      listenTickerAria: 'Відкрити повний розпізнаний текст',
+      listenMicStartAria: 'Розпочати розпізнавання',
+      listenMicStopAria: 'Зупинити розпізнавання',
+      listenDecodingAria: 'Розпізнавання аудіофайлу',
+      listenMicLost: 'Мікрофон вимкнувся. Спробуйте ще раз.',
+      listenMicFail: 'Не вдалося почати слухання. Спробуйте ще раз.',
+      listenFileNoSong: 'У цьому записі не вдалося розпізнати спів. Спробуйте інший файл.',
+      listenFileOpenErr: 'Не вдалося відкрити цей файл. Спробуйте інший запис.',
+      decodeFileBtn: 'Розпізнати файл',
+      decodeFileAria: 'Розпізнати аудіо або відеофайл',
+      clearBtn: 'Очистити',
+      clearTextAria: 'Очистити текст',
+      forestRain: 'Лісовий дощ',
+      bgVolume: 'Гучність фону',
+      bgVolumeAria: 'Гучність фонового дощу',
+      singPlaceholder: 'ВВЕДІТЬ ТЕКСТ (УКР АБО ENG)…',
+      singTextareaAria: "Текст для перекладу на солов'їну",
+      singRejectedHint: (hasSep) => `Доступні українські й латинські літери, пробіл, '${hasSep ? ', ~' : ''}`,
+      singEmptyHint: 'Напишіть хоча б одну літеру (укр або англ).',
+      singPlayAria: (playing) => (playing ? 'Зупинити спів' : 'Заспівати'),
+      saveAudio: 'Зберегти аудіо',
+      saveVideo: 'Зберегти відео',
+      saveVideoTitle: (supported) => (supported ? 'Налаштувати та зберегти відео зі співом' : 'Запис відео не підтримується цим браузером'),
+      qrLinkBtn: 'QR-посилання на послання',
+      msgModalAria: 'Розпізнаний текст',
+      msgModalTitle: "Переклад із солов'їної",
+      msgModalLangGroupAria: 'Мова перекладу',
+      langAuto: 'Авто',
+      langUk: 'УКР',
+      langEn: 'ENG',
+      closeAria: 'Закрити',
+      cancelRecordAria: 'Скасувати запис',
+      msgEmpty: 'Поки що порожньо',
+      msgUncertainHint: 'Підкреслені жовтим літери почуті невпевнено — торкніться, щоб перемкнути на другий варіант.',
+      msgAltTitle: (alt) => `Натисніть, щоб замінити на «${alt}»`,
+      msgChunkSwitchTitle: (nextCode) => `Перемкнути мову фрази (${nextCode})`,
+      copyBtn: 'Скопіювати',
+      copiedBtn: 'Скопійовано',
+      videoModalAria: 'Збереження відео',
+      videoTitleSetup: 'Зберегти відео',
+      videoTitleRecording: 'Запис відео',
+      videoTitleReady: 'Відео готове',
+      videoOrientationLabel: 'Формат екрану',
+      videoOrientPortraitLabel: 'Вертикальне 9:16',
+      videoOrientLandscapeLabel: 'Широкоформатне 16:9',
+      videoQualityLabel: 'Якість відео',
+      videoQualityFast: 'Швидка',
+      videoQualityMedium: 'Середня',
+      videoQualityHigh: 'Висока',
+      videoDurationEst: (sec) => `Тривалість запису — близько ${sec} с`,
+      videoRecordBtn: 'Записати відео',
+      videoRemaining: (sec) => `Залишилось близько ${sec} с`,
+      videoAlmostDone: 'Майже готово…',
+      cancelBtn: 'Скасувати',
+      videoOtherParams: 'Інші параметри',
+      videoShareBtn: 'Поділитися',
+      videoDownloadBtn: 'Завантажити',
+      videoNoShareHint: 'На ПК спершу завантажте відеофайлом і прикріпіть його вручну у потрібну соцмережу.',
+      videoShareFail: 'Пряме надсилання на цьому пристрої недоступне — файл завантажено, додайте його в соцмережу вручну.',
+      videoSaveFail: 'Не вдалося зберегти відео.',
+      sizeUnits: ['МБ', 'КБ'],
+      qrModalAria: 'QR-посилання на послання',
+      qrModalTitle: 'QR-послання',
+      qrCanvasAria: 'QR-код послання',
+      qrHint: 'Отримувач почує спів соловейка, а сам текст буде приховано.',
+      qrLocalHint: 'Щоб QR відкривався на іншому телефоні, завантажте проєкт на сайт (https).',
+      qrSaveBtn: 'Зберегти QR',
+      qrShareBtn: 'Поділитися',
+      qrCopyLinkBtn: 'Копіювати лінк',
+      qrGenerateErr: 'Не вдалося згенерувати QR-код.',
+    },
+    en: {
+      appTitle: 'Soloveyko',
+      heroAriaLabel: 'A nightingale singing on a hill against the sun',
+      modeNavLabel: 'Mode',
+      uiLangLabel: 'Interface language',
+      tabListen: 'Listen',
+      tabSing: 'Sing',
+      loadMessages: [
+        [15, 'Tracking the bird, please wait'],
+        [30, 'Catching the first trills, wait'],
+        [50, 'Those crickets again, wait'],
+        [70, 'Filtering the birdsong, wait'],
+        [88, 'Nightingale, is that you? Wait'],
+        [101, 'Double-checking, please wait'],
+      ],
+      loadingAria: (pct) => `Loading: ${pct}%`,
+      needsScoreDescBefore: 'To let the nightingale sing and listen, pick the score file',
+      needsScoreDescAfter: 'or try the built-in demo voice.',
+      pickScoreBtn: 'Choose solovey-score.json',
+      demoScoreBtn: 'Try demo voice',
+      scoreBadFile: 'File does not look like solovey-score.json.',
+      scoreReadErr: 'Failed to read the score file.',
+      scoreBuildErr: 'Failed to initialize recognition. Try another score file.',
+      scoreFooterDemo: 'Demo voice · load solovey-score.json',
+      scoreFooterChange: 'Change score',
+      secretTitle: 'You received a secret message',
+      secretSubtitle: 'Press play to hear the hidden text encoded inside live nightingale song.',
+      secretPlayStopAria: (playing) => (playing ? 'Stop singing' : 'Play message'),
+      secretTimelineAria: 'Playback timeline',
+      secretHowTitle: 'How to decode this message?',
+      secretHowDesc: 'Live decoding needs 2 devices: one plays the song while another listens in the Reader — or save the audio/video and decode it in Listen.',
+      secretOpenReaderBtn: 'Open Reader (Listen)',
+      secretCreateOwnBtn: 'Or create your own message',
+      secretShareBtn: 'Share message',
+      secretShareTitle: 'Soloveyko secret message',
+      secretShareText: 'Listen and decode my secret birdsong message in Soloveyko:',
+      shareViaLabel: 'Share via social app:',
+      listenPlaceholder: 'Tap the mic and hold near the birdsong',
+      listenDecoding: 'Reading the birdsong…',
+      listenListening: 'Listening for nightingale…',
+      listenNoisyHint: 'Noisy — move device closer to the sound',
+      listenOpenHint: 'Tap text to open & copy',
+      listenTickerAria: 'Open full decoded text',
+      listenMicStartAria: 'Start listening',
+      listenMicStopAria: 'Stop listening',
+      listenDecodingAria: 'Decoding audio file',
+      listenMicLost: 'Microphone disconnected. Please try again.',
+      listenMicFail: 'Could not start listening. Please try again.',
+      listenFileNoSong: 'No birdsong recognized in this file. Try another recording.',
+      listenFileOpenErr: 'Could not open this file. Try another recording.',
+      decodeFileBtn: 'Decode file',
+      decodeFileAria: 'Decode audio or video file',
+      clearBtn: 'Clear',
+      clearTextAria: 'Clear text',
+      forestRain: 'Forest rain',
+      bgVolume: 'Rain volume',
+      bgVolumeAria: 'Background rain volume',
+      singPlaceholder: 'ENTER TEXT (UKR OR ENG)…',
+      singTextareaAria: 'Message to translate into birdsong',
+      singRejectedHint: (hasSep) => `Only Ukrainian & English letters, space, '${hasSep ? ', ~' : ''} are supported`,
+      singEmptyHint: 'Enter at least one letter (Ukrainian or English).',
+      singPlayAria: (playing) => (playing ? 'Stop singing' : 'Sing'),
+      saveAudio: 'Save audio',
+      saveVideo: 'Save video',
+      saveVideoTitle: (supported) => (supported ? 'Configure and save birdsong video' : 'Video recording is not supported in this browser'),
+      qrLinkBtn: 'QR message link',
+      msgModalAria: 'Decoded text',
+      msgModalTitle: 'Birdsong Translation',
+      msgModalLangGroupAria: 'Message language',
+      langAuto: 'Auto',
+      langUk: 'UKR',
+      langEn: 'ENG',
+      closeAria: 'Close',
+      cancelRecordAria: 'Cancel recording',
+      msgEmpty: 'Nothing decoded yet',
+      msgUncertainHint: 'Letters underlined in yellow are uncertain — tap to swap with the second match.',
+      msgAltTitle: (alt) => `Tap to replace with "${alt}"`,
+      msgChunkSwitchTitle: (nextCode) => `Switch phrase language (${nextCode})`,
+      copyBtn: 'Copy',
+      copiedBtn: 'Copied',
+      videoModalAria: 'Save video',
+      videoTitleSetup: 'Save video',
+      videoTitleRecording: 'Recording video',
+      videoTitleReady: 'Video ready',
+      videoOrientationLabel: 'Aspect ratio',
+      videoOrientPortraitLabel: 'Portrait 9:16',
+      videoOrientLandscapeLabel: 'Landscape 16:9',
+      videoQualityLabel: 'Video quality',
+      videoQualityFast: 'Fast',
+      videoQualityMedium: 'Medium',
+      videoQualityHigh: 'High',
+      videoDurationEst: (sec) => `Recording length — about ${sec} s`,
+      videoRecordBtn: 'Record video',
+      videoRemaining: (sec) => `About ${sec} s remaining`,
+      videoAlmostDone: 'Almost done…',
+      cancelBtn: 'Cancel',
+      videoOtherParams: 'Change settings',
+      videoShareBtn: 'Share',
+      videoDownloadBtn: 'Download',
+      videoNoShareHint: 'On desktop, download the video file first and upload it manually to your social app.',
+      videoShareFail: 'Direct sharing is unavailable on this device — the video file has been downloaded so you can upload it manually.',
+      videoSaveFail: 'Could not save video.',
+      sizeUnits: ['MB', 'KB'],
+      qrModalAria: 'QR message link',
+      qrModalTitle: 'QR Message',
+      qrCanvasAria: 'Message QR code',
+      qrHint: 'The recipient hears the nightingale sing while the written text stays hidden.',
+      qrLocalHint: 'To open this QR on another phone, host the app on a website (https).',
+      qrSaveBtn: 'Save QR',
+      qrShareBtn: 'Share',
+      qrCopyLinkBtn: 'Copy link',
+      qrGenerateErr: 'Failed to generate QR code.',
+    },
+  };
+  function getStrings(lang) {
+    return lang === 'en' ? I18N.en : I18N.uk;
+  }
+
   // ===== Lightweight N-Gram Scorer =====
   const UK_BI_T3 = 'пр на но по та ти то ра ро ре ко ка не ни ні го ст те ан ен ор ол ал ва ви во за до ві від ят ют ит іт ть сь ся нь ль а_ о_ и_ і_ у_ е_ я_ ю_ ь_ й_ м_ в_ _п _в _н _с _з _д _м _т _к _р _б _о _і _у';
   const UK_BI_T2 = 'ар ас ат ак ам ан ин ів ім ій ії іє ий ой аю яю ют ую ує є_ ї_ ль дь зь ць чь шк сь ск сп св зн др бр тр кр гр мо ма ме ми мі бо ба бе бі об од от ос ок ол ом он ов ор я_ х_ _а _я _ч _г _л _ж _ш _х';
@@ -446,9 +719,26 @@
     }
   }
 
+  function toUpperMixed(raw, fallbackLang = 'uk') {
+    let out = '';
+    for (const ch of raw) {
+      if (IS_EN_LETTER.test(ch.toLowerCase())) out += ch.toLocaleUpperCase('en');
+      else out += ch.toLocaleUpperCase(fallbackLang === 'en' ? 'en' : 'uk');
+    }
+    return out;
+  }
+
   function encodeSecretToken(payload) {
-    const locale = payload.lang === 'en' ? 'en' : 'uk';
-    const normalized = payload.text.trim().slice(0, MAX_SING_CHARS).toLocaleLowerCase(locale);
+    const trimmed = payload.text.trim().slice(0, MAX_SING_CHARS);
+    let normalized = '';
+    if (payload.lang === 'auto') {
+      for (const ch of trimmed) {
+        normalized += IS_EN_LETTER.test(ch.toLowerCase()) ? ch.toLocaleLowerCase('en') : ch.toLocaleLowerCase('uk');
+      }
+    } else {
+      const locale = payload.lang === 'en' ? 'en' : 'uk';
+      normalized = trimmed.toLocaleLowerCase(locale);
+    }
     const bodyIndices = [];
     for (const ch of normalized) {
       const idx = CHAR_TO_IDX.get(ch);
@@ -457,7 +747,8 @@
     if (bodyIndices.length === 0) return '';
 
     const rain = Math.max(0, Math.min(MAX_RAIN_LEVEL, Math.round(payload.rainLevel || 0)));
-    const flags = (payload.lang === 'en' ? 64 : 0) | (payload.forest ? 32 : 0) | rain;
+    const langFlag = payload.lang === 'auto' ? 128 : payload.lang === 'en' ? 64 : 0;
+    const flags = langFlag | (payload.forest ? 32 : 0) | rain;
     const plain = new Uint8Array(2 + bodyIndices.length);
     plain[0] = 0x01;
     plain[1] = flags;
@@ -502,10 +793,9 @@
 
     if (plain[0] !== 0x01) return null;
     const flags = plain[1];
-    const lang = flags & 64 ? 'en' : 'uk';
+    const lang = (flags & 128) !== 0 ? 'auto' : (flags & 64) !== 0 ? 'en' : 'uk';
     const forest = (flags & 32) !== 0;
     const rainLevel = Math.max(0, Math.min(MAX_RAIN_LEVEL, flags & 31));
-    const locale = lang === 'en' ? 'en' : 'uk';
 
     let text = '';
     for (let i = 2; i < plain.length; i++) {
@@ -513,10 +803,34 @@
       if (idx < 1 || idx > SECRET_CHARSET.length) return null;
       text += SECRET_CHARSET[idx - 1];
     }
-    const upper = text.slice(0, MAX_SING_CHARS).toLocaleUpperCase(locale);
+    const limited = text.slice(0, MAX_SING_CHARS);
+    const upper =
+      lang === 'auto'
+        ? toUpperMixed(limited, 'uk')
+        : limited.toLocaleUpperCase(lang === 'en' ? 'en' : 'uk');
     if (!upper.trim()) return null;
 
     return { text: upper, lang, forest, rainLevel };
+  }
+
+  function formatTimerSec(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
+  }
+
+  function getSocialShareTargets(url, text) {
+    const encUrl = encodeURIComponent(url);
+    const encText = encodeURIComponent(text);
+    const combined = encodeURIComponent(text ? `${text} ${url}` : url);
+    return [
+      { id: 'telegram', label: 'Telegram', href: `https://t.me/share/url?url=${encUrl}&text=${encText}` },
+      { id: 'whatsapp', label: 'WhatsApp', href: `https://wa.me/?text=${combined}` },
+      { id: 'viber', label: 'Viber', href: `viber://forward?text=${combined}` },
+      { id: 'x', label: 'X', href: `https://x.com/intent/tweet?url=${encUrl}&text=${encText}` },
+      { id: 'facebook', label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${encUrl}` },
+    ];
   }
 
   Object.assign(S, {
@@ -530,6 +844,15 @@
     DEFAULT_RAIN_LEVEL,
     EN_TO_UK,
     UK_TO_EN,
+    IS_EN_LETTER,
+    IS_UK_LETTER,
+    detectTextScript,
+    resolveSingLang,
+    UI_LANG_STORAGE_KEY,
+    loadSavedUiLang,
+    saveUiLang,
+    I18N,
+    getStrings,
     sy,
     ub64,
     encodeBase64,
@@ -541,5 +864,7 @@
     encodeSecretToken,
     buildSecretUrl,
     parseSecretHash,
+    formatTimerSec,
+    getSocialShareTargets,
   });
 })();
