@@ -16,7 +16,7 @@
   const LOW_CONF = 1.85;
   const MAX_SING_CHARS = 160;
   const MAX_RAIN_LEVEL = 20;
-  const DEFAULT_RAIN_LEVEL = 14;
+  const DEFAULT_RAIN_LEVEL = 20;
 
   const EN_TO_UK = {
     a: 'а', b: 'б', c: 'ц', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'х', i: 'і', j: 'ж',
@@ -122,8 +122,7 @@
       clearBtn: 'Очистити',
       clearTextAria: 'Очистити текст',
       forestRain: 'Лісовий дощ',
-      bgVolume: 'Гучність фону',
-      bgVolumeAria: 'Гучність фонового дощу',
+      singLensAria: 'Поточний символ у співі',
       singPlaceholder: 'ВВЕДІТЬ ТЕКСТ (УКР АБО ENG)…',
       singTextareaAria: "Текст для перекладу на солов'їну",
       singRejectedHint: (hasSep) => `Доступні українські й латинські літери, пробіл, '${hasSep ? ', ~' : ''}`,
@@ -235,8 +234,7 @@
       clearBtn: 'Clear',
       clearTextAria: 'Clear text',
       forestRain: 'Forest rain',
-      bgVolume: 'Rain volume',
-      bgVolumeAria: 'Background rain volume',
+      singLensAria: 'Current character being sung',
       singPlaceholder: 'ENTER TEXT (UKR OR ENG)…',
       singTextareaAria: 'Message to translate into birdsong',
       singRejectedHint: (hasSep) => `Only Ukrainian & English letters, space, '${hasSep ? ', ~' : ''} are supported`,

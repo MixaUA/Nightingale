@@ -7,7 +7,6 @@
     SEP,
     LOW_CONF,
     MAX_SING_CHARS,
-    MAX_RAIN_LEVEL,
     DEFAULT_RAIN_LEVEL,
     resolveSingLang,
     loadSavedUiLang,
@@ -147,7 +146,6 @@
       modalOpen: false,
       uiLang: loadSavedUiLang(),
       forestEnabled: false,
-      rainLevel: DEFAULT_RAIN_LEVEL,
       inputText: '',
       playing: false,
       playElapsedSec: 0,
@@ -248,13 +246,11 @@
     const btnClearListenText = document.getElementById('btnClearListenText');
     const btnForestToggle = document.getElementById('btnForestToggle');
     const btnForestText = document.getElementById('btnForestText');
-    const rainSliderRow = document.getElementById('rainSliderRow');
-    const rainSliderLabel = document.getElementById('rainSliderLabel');
-    const rainSlider = document.getElementById('rainSlider');
-    const rainLevelValue = document.getElementById('rainLevelValue');
     const singTextarea = document.getElementById('singTextarea');
     const singCharCount = document.getElementById('singCharCount');
     const playSegmentsEl = document.getElementById('playSegments');
+    const singLensFrame = document.getElementById('singLensFrame');
+    const singLensTrack = document.getElementById('singLensTrack');
     const singFeedbackEl = document.getElementById('singFeedback');
     const btnPlay = document.getElementById('btnPlay');
     const playIconWindow = document.getElementById('playIconWindow');
@@ -425,8 +421,7 @@
       btnClearListenText.textContent = s.clearBtn;
 
       btnForestText.textContent = s.forestRain;
-      rainSliderLabel.textContent = s.bgVolume;
-      rainSlider.setAttribute('aria-label', s.bgVolumeAria);
+      playSegmentsEl.setAttribute('aria-label', s.singLensAria);
       singTextarea.placeholder = s.singPlaceholder;
       singTextarea.setAttribute('aria-label', s.singTextareaAria);
       btnSaveAudioText.textContent = s.saveAudio;
@@ -471,7 +466,7 @@
     function getActiveSingText() { return state.secretPayload ? state.secretPayload.text : state.inputText; }
     function getActiveSingLang() { return state.secretPayload ? state.secretPayload.lang : resolveSingLang(state.inputText); }
     function getActiveForest() { return state.secretPayload ? state.secretPayload.forest : state.forestEnabled; }
-    function getActiveRainLevel() { return state.secretPayload ? state.secretPayload.rainLevel : state.rainLevel; }
+    function getActiveRainLevel() { return state.secretPayload ? state.secretPayload.rainLevel : DEFAULT_RAIN_LEVEL; }
 
     function getLoadPhrase() {
       const s = t();
@@ -485,9 +480,11 @@
     const DOT = '\u2003•\u2003';
     const TICKER_SPEED = 45;
     let marqueeScrolling = false;
+    let marqueeWrapped = false;
     let marqueeUnitW = 0;
     let marqueeOffset = 0;
     let marqueePrevDisplay = '';
+    let marqueeRenderedKey = '';
     let marqueeRaf = 0;
     let marqueeLastTs = 0;
 
@@ -552,31 +549,48 @@
       const unitW = unitMeasure.getBoundingClientRect().width;
       const boxW = tickerBox.clientWidth;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const overflows = Boolean(display && boxW > 0 && singleW > boxW - 28);
 
-      if (display && boxW > 0 && singleW > boxW - 20 && !reduced) {
+      if (overflows && !reduced) {
         marqueeUnitW = unitW > 0 ? unitW : singleW;
         marqueeOffset = marqueeOffset % Math.max(1, marqueeUnitW);
         marqueeScrolling = true;
+        marqueeWrapped = false;
         tickerBox.classList.add('scrolling');
-        tickerRun.innerHTML = '';
-        const s1 = document.createElement('span'); s1.textContent = display + DOT;
-        const s2 = document.createElement('span'); s2.textContent = display + DOT;
-        tickerRun.append(s1, s2);
+        tickerBox.classList.remove('wrapped');
+        const nextKey = `${display}\0S`;
+        if (marqueeRenderedKey !== nextKey) {
+          marqueeRenderedKey = nextKey;
+          tickerRun.innerHTML = '';
+          const s1 = document.createElement('span'); s1.textContent = display + DOT;
+          const s2 = document.createElement('span'); s2.textContent = display + DOT;
+          tickerRun.append(s1, s2);
+        }
+        if (marqueeOffset === 0) tickerRun.style.transform = '';
         startMarqueeLoop();
       } else {
         marqueeScrolling = false;
+        marqueeWrapped = overflows && reduced;
         marqueeOffset = 0;
         stopMarqueeLoop();
         tickerBox.classList.remove('scrolling');
+        tickerBox.classList.toggle('wrapped', marqueeWrapped);
         tickerRun.style.transform = '';
-        tickerRun.innerHTML = '';
-        const s1 = document.createElement('span'); s1.textContent = display;
-        tickerRun.appendChild(s1);
+        const nextKey = `${display}\0${marqueeWrapped ? 'W' : 'N'}`;
+        if (marqueeRenderedKey !== nextKey) {
+          marqueeRenderedKey = nextKey;
+          tickerRun.innerHTML = '';
+          const s1 = document.createElement('span'); s1.textContent = display;
+          tickerRun.appendChild(s1);
+        }
       }
     }
 
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => updateTickerDisplay()).observe(tickerBox);
+    }
+    if (document.fonts && document.fonts.ready) {
+      void document.fonts.ready.then(() => updateTickerDisplay());
     }
 
     function renderCharNode(c) {
@@ -860,30 +874,13 @@
       btnForestToggle.disabled = singInputDisabled;
       btnForestToggle.classList.toggle('active', state.forestEnabled);
       btnForestToggle.setAttribute('aria-pressed', String(state.forestEnabled));
-      rainSliderRow.hidden = !state.forestEnabled;
-      rainSlider.disabled = singInputDisabled;
-      if (Number(rainSlider.value) !== state.rainLevel) rainSlider.value = String(state.rainLevel);
-      rainLevelValue.textContent = `${state.rainLevel}%`;
 
       singTextarea.disabled = singInputDisabled;
       if (singTextarea.value !== state.inputText) singTextarea.value = state.inputText;
       singCharCount.textContent = `${state.inputText.length}/${MAX_SING_CHARS}`;
       singCharCount.classList.toggle('limit', state.inputText.length >= MAX_SING_CHARS);
 
-      playSegmentsEl.hidden = !(state.playing && state.playSegments.length > 0);
-      if (!playSegmentsEl.hidden) {
-        playSegmentsEl.innerHTML = '';
-        state.playSegments.forEach((seg, idx) => {
-          const isBoundarySep = (idx === 0 || idx === state.playSegments.length - 1) && seg.sym === SEP;
-          const isDuplicateMidSep = seg.sym === SEP && idx > 0 && state.playSegments[idx - 1].sym === SEP;
-          if (isBoundarySep || isDuplicateMidSep) return;
-          const span = document.createElement('span');
-          span.className = 'seg-pill' + (idx === state.activeSegIdx ? ' active' : idx < state.activeSegIdx ? ' done' : '');
-          const charLocale = /^[a-z]$/i.test(seg.sym) ? 'en' : 'uk';
-          span.textContent = seg.sym === SEP ? '•' : seg.sym === ' ' ? '␣' : seg.sym.toLocaleUpperCase(charLocale);
-          playSegmentsEl.appendChild(span);
-        });
-      }
+      updateSingLens();
 
       singFeedbackEl.hidden = !state.singFeedback;
       singFeedbackEl.textContent = state.singFeedback;
@@ -1150,16 +1147,98 @@
       }
     });
 
+    const LENS_CENTER_PX = 54;
+    let renderedLensSegments = null;
+    let lensItems = [];
+
+    function updateSingLens() {
+      const visible = state.playing && state.playSegments.length > 0;
+      if (!visible) {
+        playSegmentsEl.hidden = true;
+        if (renderedLensSegments !== null) {
+          renderedLensSegments = null;
+          lensItems = [];
+          singLensTrack.innerHTML = '';
+          singLensTrack.classList.remove('animated');
+        }
+        return;
+      }
+
+      playSegmentsEl.hidden = false;
+      let justBuilt = false;
+      if (renderedLensSegments !== state.playSegments) {
+        renderedLensSegments = state.playSegments;
+        lensItems = [];
+        singLensTrack.innerHTML = '';
+        singLensTrack.classList.remove('animated');
+        state.playSegments.forEach((seg, idx) => {
+          const isBoundarySep = (idx === 0 || idx === state.playSegments.length - 1) && seg.sym === SEP;
+          const isDuplicateMidSep = seg.sym === SEP && idx > 0 && state.playSegments[idx - 1].sym === SEP;
+          if (isBoundarySep || isDuplicateMidSep) return;
+          const span = document.createElement('span');
+          const isMuted = seg.sym === SEP || seg.sym === ' ';
+          span.className = 'sing-lens-char' + (isMuted ? ' muted' : '');
+          const charLocale = /^[a-z]$/i.test(seg.sym) ? 'en' : 'uk';
+          span.textContent = seg.sym === SEP ? '•' : seg.sym === ' ' ? '␣' : seg.sym.toLocaleUpperCase(charLocale);
+          singLensTrack.appendChild(span);
+          lensItems.push({ origIdx: idx, el: span });
+        });
+        justBuilt = true;
+      }
+
+      if (lensItems.length === 0) {
+        playSegmentsEl.hidden = true;
+        return;
+      }
+
+      let activePos = lensItems.findIndex((item) => item.origIdx === state.activeSegIdx);
+      if (activePos < 0) {
+        if (state.activeSegIdx <= lensItems[0].origIdx) {
+          activePos = 0;
+        } else {
+          activePos = 0;
+          for (let i = lensItems.length - 1; i >= 0; i--) {
+            if (lensItems[i].origIdx < state.activeSegIdx) {
+              activePos = i;
+              break;
+            }
+          }
+        }
+      }
+
+      lensItems.forEach((item, pos) => {
+        item.el.classList.toggle('active', pos === activePos);
+        item.el.classList.toggle('done', pos < activePos);
+      });
+
+      const activeEl = lensItems[activePos].el;
+      const tokenCenter = activeEl.offsetLeft + activeEl.offsetWidth / 2;
+      const tx = LENS_CENTER_PX - tokenCenter;
+      const lw = Math.max(34, Math.min(54, Math.ceil(activeEl.offsetWidth + 14)));
+      singLensTrack.style.transform = `translate3d(${tx.toFixed(1)}px, -50%, 0)`;
+      singLensFrame.style.left = `${LENS_CENTER_PX}px`;
+      singLensFrame.style.width = `${lw}px`;
+      if (justBuilt) {
+        requestAnimationFrame(() => {
+          if (!playSegmentsEl.hidden) singLensTrack.classList.add('animated');
+        });
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (!playSegmentsEl.hidden) updateSingLens();
+    });
+
     function syncLiveRain() {
       if (!state.playing) return;
       const ctx = engine.getAudioContext();
-      const gain = state.forestEnabled ? rainLevelToGain(state.rainLevel) : 0;
+      const gain = state.forestEnabled ? rainLevelToGain(DEFAULT_RAIN_LEVEL) : 0;
       const cached = getCachedRainAmbienceLoop(ctx.sampleRate);
       if (cached || gain <= 0) {
         engine.setLiveAmbience(gain, cached);
       } else {
         void getRainAmbienceLoop(ctx).then((loop) => {
-          const latestGain = state.forestEnabled ? rainLevelToGain(state.rainLevel) : 0;
+          const latestGain = state.forestEnabled ? rainLevelToGain(DEFAULT_RAIN_LEVEL) : 0;
           engine.setLiveAmbience(latestGain, loop);
         });
       }
@@ -1171,12 +1250,6 @@
       if (next) preloadForestAmbience(engine.getAudioContext());
       syncLiveRain();
       render();
-    });
-
-    rainSlider.addEventListener('input', () => {
-      state.rainLevel = Math.max(0, Math.min(MAX_RAIN_LEVEL, Number(rainSlider.value) || 0));
-      rainLevelValue.textContent = `${state.rainLevel}%`;
-      syncLiveRain();
     });
 
     function applySanitized(raw) {
@@ -1359,7 +1432,7 @@
         text: state.inputText,
         lang: resolvedLang,
         forest: state.forestEnabled,
-        rainLevel: state.rainLevel,
+        rainLevel: state.forestEnabled ? DEFAULT_RAIN_LEVEL : 0,
       });
       if (!url) { state.singFeedback = emptyTextMsg(); render(); return; }
       state.qrUrl = url;

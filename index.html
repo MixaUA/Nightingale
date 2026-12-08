@@ -13,12 +13,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=20261208b" />
-    <script defer src="./solovey-core.js?v=20261208b"></script>
-    <script defer src="./solovey-audio.js?v=20261208b"></script>
-    <script defer src="./solovey-video.js?v=20261208b"></script>
-    <script defer src="./solovey-qr.js?v=20261208b"></script>
-    <script defer src="./solovey-app.js?v=20261208b"></script>
+    <link rel="stylesheet" href="./styles.css?v=20261208d" />
+    <script defer src="./solovey-core.js?v=20261208d"></script>
+    <script defer src="./solovey-audio.js?v=20261208d"></script>
+    <script defer src="./solovey-video.js?v=20261208d"></script>
+    <script defer src="./solovey-qr.js?v=20261208d"></script>
+    <script defer src="./solovey-app.js?v=20261208d"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -191,20 +191,6 @@
                   <span id="btnForestText">Лісовий дощ</span>
                 </button>
               </div>
-              <div id="rainSliderRow" class="rain-slider-row" hidden>
-                <span id="rainSliderLabel" class="rain-slider-label">Гучність фону</span>
-                <input
-                  type="range"
-                  id="rainSlider"
-                  min="0"
-                  max="20"
-                  step="1"
-                  value="14"
-                  aria-label="Гучність фонового дощу"
-                  class="rain-slider"
-                />
-                <span id="rainLevelValue" class="rain-slider-val font-mono-num">14%</span>
-              </div>
               <div class="sing-input-box">
                 <textarea
                   id="singTextarea"
@@ -220,7 +206,13 @@
                   <span id="singCharCount" class="sing-char-count font-mono-num">0/160</span>
                 </div>
               </div>
-              <div id="playSegments" class="segments-row" hidden></div>
+              <div id="playSegments" class="sing-lens-box" role="status" aria-live="off" aria-label="Поточний символ у співі" hidden>
+                <div id="singLensFrame" class="sing-lens-frame" aria-hidden="true">
+                  <span class="sing-lens-tick top"></span>
+                  <span class="sing-lens-tick bottom"></span>
+                </div>
+                <div id="singLensTrack" class="sing-lens-track"></div>
+              </div>
               <p id="singFeedback" class="sing-feedback" hidden></p>
             </div>
 
