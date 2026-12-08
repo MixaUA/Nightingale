@@ -85,7 +85,7 @@ textarea {
   width: 100%;
   user-select: none;
   overflow: hidden;
-  background: linear-gradient(#F3D400 calc(100% - 14px), #000000 0);
+  background: linear-gradient(#F3D400 50%, #000000 50%);
 }
 
 .hero-stage {
@@ -276,7 +276,7 @@ textarea {
 
 @media (min-width: 1024px) {
   .ui-lang-switch {
-    bottom: 16px;
+    bottom: 20px;
   }
 }
 
