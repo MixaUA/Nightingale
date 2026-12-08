@@ -95,7 +95,7 @@
     const baseSvg = document.getElementById('heroBaseSvg');
     baseSvg.setAttribute('viewBox', `0 0 ${ART.ART_WIDTH} ${ART.ART_HEIGHT}`);
     const gBase = svgEl('g', { id: 'Layer_Base' });
-    gBase.appendChild(svgEl('rect', { id: 'Sky', fill: '#F3D400', x: '-0.72', y: '-1.01', width: ART.ART_WIDTH, height: '995.75' }));
+    gBase.appendChild(svgEl('rect', { id: 'Sky', fill: '#F3D400', x: '-25', y: '-25', width: ART.ART_WIDTH + 50, height: ART.ART_HEIGHT + 80 }));
     gBase.appendChild(svgEl('circle', { id: 'Sun', fill: 'white', cx: ART.SUN_CIRCLE.cx, cy: ART.SUN_CIRCLE.cy, r: ART.SUN_CIRCLE.r }));
     const gBird = svgEl('g', { id: 'Layer_Bird' });
     gBird.appendChild(svgEl('path', { id: 'Bird', fill: 'black', d: ART.BIRD_PATH }));

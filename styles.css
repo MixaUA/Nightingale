@@ -90,8 +90,7 @@ textarea {
 
 .hero-stage {
   position: relative;
-  margin: -1.5% -2.5% -3px;
-  width: 105%;
+  width: 100%;
 }
 
 .hero-svg {
@@ -149,8 +148,7 @@ textarea {
     display: block;
   }
   .hero-stage {
-    margin: -1.5% -2.5% -3px;
-    width: 105%;
+    width: 100%;
   }
   .layer-overlay {
     top: 0;
@@ -421,8 +419,9 @@ textarea {
 
 .sing-toolbar {
   display: flex;
+  width: 100%;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 .lang-switch {
@@ -463,18 +462,20 @@ textarea {
 }
 
 .forest-toggle {
-  display: inline-flex;
+  display: flex;
+  width: 100%;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 42px;
   white-space: nowrap;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.03);
-  padding: 0 12px;
+  padding: 0 16px;
   font-size: 12px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
   transition: border-color 150ms, background-color 150ms, color 150ms, opacity 150ms;
 }

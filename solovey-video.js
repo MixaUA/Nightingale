@@ -101,9 +101,9 @@
       artScale = W / ART.ART_WIDTH;
       const artHeightPx = ART.ART_HEIGHT * artScale;
       artTopPx = Math.round(H * 0.22);
-      const horizonY = artTopPx + artHeightPx - 2;
-      bg.fillStyle = '#F3D400'; bg.fillRect(0, 0, W, horizonY + 2);
-      bg.fillStyle = '#000000'; bg.fillRect(0, horizonY, W, H - horizonY);
+      const skyFillH = Math.ceil(artTopPx + artHeightPx * 0.985);
+      bg.fillStyle = '#000000'; bg.fillRect(0, 0, W, H);
+      bg.fillStyle = '#F3D400'; bg.fillRect(0, 0, W, skyFillH);
       barW = Math.round(W * 0.5); barX = Math.round((W - barW) / 2);
       barY = Math.round(H * 0.815); barH = Math.max(3, Math.round(H * 0.0032));
       bg.textAlign = 'center'; bg.textBaseline = 'middle';
@@ -118,10 +118,9 @@
       artScale = leftW / ART.ART_WIDTH;
       const artHeightPx = ART.ART_HEIGHT * artScale;
       artTopPx = Math.round((H - artHeightPx) * 0.56);
-      const horizonY = artTopPx + artHeightPx - 2;
-      bg.fillStyle = '#F3D400'; bg.fillRect(0, 0, leftW, horizonY + 2);
-      bg.fillStyle = '#000000'; bg.fillRect(0, horizonY, leftW, H - horizonY);
-      bg.fillRect(leftW, 0, W - leftW, H);
+      const skyFillH = Math.ceil(artTopPx + artHeightPx * 0.985);
+      bg.fillStyle = '#000000'; bg.fillRect(0, 0, W, H);
+      bg.fillStyle = '#F3D400'; bg.fillRect(0, 0, leftW, skyFillH);
       const panelCenterX = leftW + (W - leftW) / 2;
       barW = Math.round((W - leftW) * 0.62); barX = Math.round(panelCenterX - barW / 2);
       barY = Math.round(H * 0.53); barH = Math.max(3, Math.round(H * 0.0045));

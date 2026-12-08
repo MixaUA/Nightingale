@@ -347,7 +347,7 @@
   function rainLevelToGain(level) {
     const clamped = Math.max(0, Math.min(MAX_RAIN_LEVEL, level));
     if (clamped <= 0) return 0;
-    return Math.pow(clamped / MAX_RAIN_LEVEL, 1.7) * 0.398107;
+    return Math.pow(clamped / 30, 1.7) * 0.398107;
   }
   const forestLoopCache = new Map();
   const forestPending = new Map();
