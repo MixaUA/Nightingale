@@ -13,12 +13,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=20261208d" />
-    <script defer src="./solovey-core.js?v=20261208d"></script>
-    <script defer src="./solovey-audio.js?v=20261208d"></script>
-    <script defer src="./solovey-video.js?v=20261208d"></script>
-    <script defer src="./solovey-qr.js?v=20261208d"></script>
-    <script defer src="./solovey-app.js?v=20261208d"></script>
+    <link rel="stylesheet" href="./styles.css?v=20261208e" />
+    <script defer src="./solovey-core.js?v=20261208e"></script>
+    <script defer src="./solovey-audio.js?v=20261208e"></script>
+    <script defer src="./solovey-video.js?v=20261208e"></script>
+    <script defer src="./solovey-qr.js?v=20261208e"></script>
+    <script defer src="./solovey-app.js?v=20261208e"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -69,47 +69,68 @@
             </button>
           </section>
 
-          <!-- Режим отримувача таємного QR-послання -->
+          <!-- Режим отримувача таємного QR-послання (4 блоки) -->
           <section id="secretSection" class="mode-section secret-section" hidden>
-            <div class="secret-header">
-              <h1 id="secretTitle" class="secret-title">Вам надіслали послання</h1>
-              <p id="secretSubtitle" class="secret-subtitle">Натисніть відтворення — почуєте таємний текст у живому співі соловейка.</p>
-            </div>
+            <!-- 1. Саме послання -->
+            <div class="secret-block secret-block-hero">
+              <div class="secret-header">
+                <h1 id="secretTitle" class="secret-title">Вам надіслали послання</h1>
+                <p id="secretSubtitle" class="secret-subtitle">Натисніть відтворення — почуєте таємний текст у живому співі соловейка.</p>
+              </div>
 
-            <button type="button" id="btnSecretPlay" class="hero-circle-btn loading" aria-label="Завантаження: 0%" disabled>
-              <span id="secretLiquidLoader" class="lq" aria-hidden="true">
-                <span id="secretLiquidLevel" class="lq-level">
-                  <svg class="lq-wave lq-back" viewBox="0 -20 600 260" preserveAspectRatio="none">
-                    <path d="M0 0C50-26 100 26 200 0C250-26 300 26 400 0C450-26 500 26 600 0V240H0Z" />
-                  </svg>
-                  <svg class="lq-wave lq-front" viewBox="0 -20 600 260" preserveAspectRatio="none">
-                    <path d="M0 0C50 36 100-36 200 0C250 36 300-36 400 0C450 36 500-36 600 0V240H0Z" />
-                  </svg>
+              <button type="button" id="btnSecretPlay" class="hero-circle-btn loading" aria-label="Завантаження: 0%" disabled>
+                <span id="secretLiquidLoader" class="lq" aria-hidden="true">
+                  <span id="secretLiquidLevel" class="lq-level">
+                    <svg class="lq-wave lq-back" viewBox="0 -20 600 260" preserveAspectRatio="none">
+                      <path d="M0 0C50-26 100 26 200 0C250-26 300 26 400 0C450-26 500 26 600 0V240H0Z" />
+                    </svg>
+                    <svg class="lq-wave lq-front" viewBox="0 -20 600 260" preserveAspectRatio="none">
+                      <path d="M0 0C50 36 100-36 200 0C250 36 300-36 400 0C450 36 500-36 600 0V240H0Z" />
+                    </svg>
+                  </span>
                 </span>
-              </span>
-              <span id="secretPlayIconWindow" class="ico-window" aria-hidden="true" hidden></span>
-            </button>
-
-            <div id="secretTimeline" class="secret-timeline" hidden>
-              <div id="secretProgressTrack" class="secret-progress-track" role="progressbar" aria-label="Таймлайн відтворення послання" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
-                <div id="secretProgressFill" class="secret-progress-fill" style="width: 0%"></div>
-              </div>
-              <div class="secret-time-row font-mono-num">
-                <span id="secretElapsedSec">0:00</span>
-                <span id="secretRemainingSec" class="secret-time-rem">0:00</span>
-              </div>
-            </div>
-
-            <div class="secret-how-card">
-              <p id="secretHowTitle" class="secret-how-title">Як розшифрувати це послання?</p>
-              <p id="secretHowDesc" class="secret-how-desc">Для читання наживо потрібні 2 пристрої: цей грає спів, а інший слухає через читач. Або збережіть аудіо чи відео й розпізнайте файл у «Слухати».</p>
-              <button type="button" id="btnSecretOpenReader" class="btn-primary sm full">
-                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                <span id="btnSecretOpenReaderText">Відкрити читач («Слухати»)</span>
+                <span id="secretPlayIconWindow" class="ico-window" aria-hidden="true" hidden></span>
               </button>
+
+              <div id="secretTimeline" class="secret-timeline" hidden>
+                <div id="secretProgressTrack" class="secret-progress-track" role="progressbar" aria-label="Таймлайн відтворення послання" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+                  <div id="secretProgressFill" class="secret-progress-fill" style="width: 0%"></div>
+                </div>
+                <div class="secret-time-row font-mono-num">
+                  <span id="secretElapsedSec">0:00</span>
+                  <span id="secretRemainingSec" class="secret-time-rem">0:00</span>
+                </div>
+              </div>
             </div>
 
-            <div class="export-stack">
+            <!-- 2. Надіслати читач на інший пристрій -->
+            <div class="secret-block">
+              <div class="secret-block-head">
+                <h2 id="secretLiveTitle" class="secret-block-title">Розшифрувати наживо з іншого пристрою</h2>
+                <p id="secretLiveDesc" class="secret-block-desc">Потрібні 2 пристрої: цей залишається на листівці й грає спів, а інший відкриває читач («Слухати») та слухає через мікрофон.</p>
+              </div>
+              <button type="button" id="btnSecretShareReader" class="btn-primary sm full" aria-expanded="false">
+                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                <span id="btnSecretShareReaderText">Надіслати читач на інший пристрій</span>
+              </button>
+              <div id="secretSharePanel" class="share-panel-inline" hidden>
+                <p id="secretShareViaLabel" class="share-panel-label">Надіслати у соцмережу:</p>
+                <div class="share-links-row">
+                  <div id="secretShareLinks" class="share-links-inline"></div>
+                  <button type="button" id="btnCopySecretLink" class="share-copy-btn">
+                    <svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <span>Копіювати лінк читача</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Завантажити листівку й розшифрувати самостійно -->
+            <div class="secret-block">
+              <div class="secret-block-head">
+                <h2 id="secretFileTitle" class="secret-block-title">Або зберегти листівку й прочитати самостійно</h2>
+                <p id="secretFileDesc" class="secret-block-desc">Завантажте аудіо чи відео, перекиньте файл на ПК або інший гаджет і відкрийте його там у розділі «Слухати».</p>
+              </div>
               <div class="export-row">
                 <button type="button" id="btnSecretAudio" class="btn-outline flex-1" disabled>
                   <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -120,23 +141,18 @@
                   <span id="btnSecretVideoText">Зберегти відео</span>
                 </button>
               </div>
-              <button type="button" id="btnSecretShare" class="btn-qr" aria-expanded="false">
-                <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
-                <span id="btnSecretShareText">Поділитися посланням</span>
+            </div>
+
+            <!-- 4. Створити власну листівку -->
+            <div class="secret-block">
+              <div class="secret-block-head">
+                <h2 id="secretOwnTitle" class="secret-block-title">Створіть власну листівку</h2>
+                <p id="secretOwnDesc" class="secret-block-desc">Хочете відповісти тим самим? Запишіть своє таємне послання у співі соловейка й надішліть у відповідь.</p>
+              </div>
+              <button type="button" id="btnSecretCreateOwn" class="btn-outline secret-create-btn full">
+                <svg class="ico-sm yellow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                <span id="btnSecretCreateOwnText">Створити власну листівку</span>
               </button>
-              <div id="secretSharePanel" class="share-panel" hidden>
-                <p id="secretShareViaLabel" class="share-panel-label">Надіслати у соцмережу:</p>
-                <div class="share-links-row">
-                  <div id="secretShareLinks" class="share-links-inline"></div>
-                  <button type="button" id="btnCopySecretLink" class="share-copy-btn">
-                    <svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                    <span>Копіювати лінк</span>
-                  </button>
-                </div>
-              </div>
-              <div class="secret-exit-wrap">
-                <button type="button" id="btnSecretCreateOwn" class="secret-exit-btn">Або створити своє послання</button>
-              </div>
             </div>
           </section>
 

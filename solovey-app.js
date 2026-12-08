@@ -210,21 +210,24 @@
     const secretProgressFill = document.getElementById('secretProgressFill');
     const secretElapsedSec = document.getElementById('secretElapsedSec');
     const secretRemainingSec = document.getElementById('secretRemainingSec');
-    const secretHowTitle = document.getElementById('secretHowTitle');
-    const secretHowDesc = document.getElementById('secretHowDesc');
-    const btnSecretOpenReader = document.getElementById('btnSecretOpenReader');
-    const btnSecretOpenReaderText = document.getElementById('btnSecretOpenReaderText');
-    const btnSecretAudio = document.getElementById('btnSecretAudio');
-    const btnSecretAudioText = document.getElementById('btnSecretAudioText');
-    const btnSecretVideo = document.getElementById('btnSecretVideo');
-    const btnSecretVideoText = document.getElementById('btnSecretVideoText');
-    const btnSecretShare = document.getElementById('btnSecretShare');
-    const btnSecretShareText = document.getElementById('btnSecretShareText');
+    const secretLiveTitle = document.getElementById('secretLiveTitle');
+    const secretLiveDesc = document.getElementById('secretLiveDesc');
+    const btnSecretShareReader = document.getElementById('btnSecretShareReader');
+    const btnSecretShareReaderText = document.getElementById('btnSecretShareReaderText');
     const secretSharePanel = document.getElementById('secretSharePanel');
     const secretShareViaLabel = document.getElementById('secretShareViaLabel');
     const secretShareLinks = document.getElementById('secretShareLinks');
     const btnCopySecretLink = document.getElementById('btnCopySecretLink');
+    const secretFileTitle = document.getElementById('secretFileTitle');
+    const secretFileDesc = document.getElementById('secretFileDesc');
+    const btnSecretAudio = document.getElementById('btnSecretAudio');
+    const btnSecretAudioText = document.getElementById('btnSecretAudioText');
+    const btnSecretVideo = document.getElementById('btnSecretVideo');
+    const btnSecretVideoText = document.getElementById('btnSecretVideoText');
+    const secretOwnTitle = document.getElementById('secretOwnTitle');
+    const secretOwnDesc = document.getElementById('secretOwnDesc');
     const btnSecretCreateOwn = document.getElementById('btnSecretCreateOwn');
+    const btnSecretCreateOwnText = document.getElementById('btnSecretCreateOwnText');
     const listenSection = document.getElementById('listenSection');
     const singSection = document.getElementById('singSection');
     const btnPickScore = document.getElementById('btnPickScore');
@@ -401,15 +404,18 @@
 
       secretTitle.textContent = s.secretTitle;
       secretProgressTrack.setAttribute('aria-label', s.secretTimelineAria);
-      secretHowTitle.textContent = s.secretHowTitle;
-      secretHowDesc.textContent = s.secretHowDesc;
-      btnSecretOpenReaderText.textContent = s.secretOpenReaderBtn;
+      secretLiveTitle.textContent = s.secretLiveTitle;
+      secretLiveDesc.textContent = s.secretLiveDesc;
+      btnSecretShareReaderText.textContent = s.secretShareReaderBtn;
+      secretShareViaLabel.textContent = s.shareViaLabel;
+      secretFileTitle.textContent = s.secretFileTitle;
+      secretFileDesc.textContent = s.secretFileDesc;
       btnSecretAudioText.textContent = s.saveAudio;
       btnSecretVideoText.textContent = s.saveVideo;
       btnSecretVideo.title = s.saveVideoTitle(videoSupported);
-      btnSecretShareText.textContent = s.secretShareBtn;
-      secretShareViaLabel.textContent = s.shareViaLabel;
-      btnSecretCreateOwn.textContent = s.secretCreateOwnBtn;
+      secretOwnTitle.textContent = s.secretOwnTitle;
+      secretOwnDesc.textContent = s.secretOwnDesc;
+      btnSecretCreateOwnText.textContent = s.secretCreateOwnBtn;
 
       tickerOpenHint.textContent = s.listenOpenHint;
       noisyHint.textContent = s.listenNoisyHint;
@@ -857,15 +863,15 @@
         }
         btnSecretAudio.disabled = singDisabled;
         btnSecretVideo.disabled = singDisabled || !videoSupported;
-        btnSecretShare.classList.toggle('active', state.secretShareOpen);
-        btnSecretShare.setAttribute('aria-expanded', String(state.secretShareOpen));
+        btnSecretShareReader.setAttribute('aria-expanded', String(state.secretShareOpen));
         secretSharePanel.hidden = !state.secretShareOpen;
+        const readerUrl = window.location.href.split('#')[0];
         if (state.secretShareOpen) {
-          renderShareLinks(secretShareLinks, window.location.href, s.secretShareText);
+          renderShareLinks(secretShareLinks, readerUrl, s.secretReaderShareText);
         }
         btnCopySecretLink.innerHTML = state.secretCopied
           ? ICONS.checkXs(s.copiedBtn)
-          : ICONS.copyXs(s.qrCopyLinkBtn);
+          : ICONS.copyXs(s.secretCopyReaderLinkBtn);
       }
 
       // Sing controls (automatic language detection)
@@ -1384,12 +1390,11 @@
     btnSecretAudio.addEventListener('click', () => void downloadWavAction());
     btnOpenVideo.addEventListener('click', openVideoModalAction);
     btnSecretVideo.addEventListener('click', openVideoModalAction);
-    btnSecretOpenReader.addEventListener('click', () => void exitSecretMode('listen'));
     btnSecretCreateOwn.addEventListener('click', () => void exitSecretMode('sing'));
 
-    btnSecretShare.addEventListener('click', async () => {
-      const url = window.location.href;
-      if (!url) return;
+    btnSecretShareReader.addEventListener('click', async () => {
+      const readerUrl = window.location.href.split('#')[0];
+      if (!readerUrl) return;
       if (state.secretShareOpen) {
         state.secretShareOpen = false;
         render();
@@ -1400,9 +1405,9 @@
         const startedAt = performance.now();
         try {
           await navigator.share({
-            title: s.secretShareTitle,
-            text: s.secretShareText,
-            url,
+            title: s.secretReaderShareTitle,
+            text: s.secretReaderShareText,
+            url: readerUrl,
           });
           return;
         } catch (err) {
@@ -1415,7 +1420,8 @@
     });
 
     btnCopySecretLink.addEventListener('click', async () => {
-      if (await copyToClipboard(window.location.href)) {
+      const readerUrl = window.location.href.split('#')[0];
+      if (readerUrl && await copyToClipboard(readerUrl)) {
         state.secretCopied = true;
         render();
         setTimeout(() => { state.secretCopied = false; render(); }, 1800);
